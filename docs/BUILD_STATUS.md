@@ -1,8 +1,9 @@
 # TRACKSY BUILD STATUS - Detailed Implementation Report
 
-> **Last Updated:** 2026-02-26
+> **Last Updated:** 2026-02-27
 > **Status:** ✅ COMPLETE - All tasks finished
 > **Typecheck:** PASSING
+> **GitHub:** https://github.com/vijayrana99/tracksy-web
 
 ---
 
@@ -453,6 +454,28 @@ The terminal was showing a todo list:
 
 ---
 
+## POSTMAN COLLECTION
+
+A complete Postman collection is available for API testing in `docs/postman/`:
+
+| File | Description |
+|------|-------------|
+| tracksy-api-collection.json | Complete collection with 31 endpoints + tests |
+| tracksy-api-environment.json | Environment variables |
+| README.md | Import instructions |
+
+### Endpoints Covered:
+- Authentication: 6 endpoints (register, login, refresh, logout, me, google)
+- Sync: 2 endpoints (sync, migrate)
+- Settings: 7 endpoints
+- Stats: 10 endpoints
+- Categories: 3 endpoints
+- Pomodoro: 3 endpoints
+- Account: 3 endpoints
+- Error Scenarios: 6 endpoints
+
+---
+
 ## VERIFICATION COMMANDS
 
 ```bash
@@ -473,5 +496,6 @@ npm run db:studio
 
 ---
 
-*Document Version: 1.0*
+*Document Version: 1.1*
 *Created: 2026-02-26*
+*Updated: 2026-02-27*
