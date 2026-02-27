@@ -50,6 +50,8 @@ interface DailyActivityRow {
   visitCount: number;
 }
 
+const BATCH_SIZE = 100
+
 export async function upsertDailyActivity(
   userId: string,
   rows: DailyActivityRow[]
@@ -61,24 +63,24 @@ export async function upsertDailyActivity(
     domain: cleanDomain(row.domain),
   }));
 
-  for (const row of cleanedRows) {
-    await db
-      .insert(dailyActivity)
-      .values({
+  for (let i = 0; i < cleanedRows.length; i += BATCH_SIZE) {
+    const batch = cleanedRows.slice(i, i + BATCH_SIZE);
+    await db.insert(dailyActivity).values(
+      batch.map((row) => ({
         userId,
         domain: row.domain,
         date: row.date,
         timeSeconds: row.timeSeconds,
         visitCount: row.visitCount,
-      })
-      .onConflictDoUpdate({
-        target: [dailyActivity.userId, dailyActivity.domain, dailyActivity.date],
-        set: {
-          timeSeconds: sql`GREATEST(${dailyActivity.timeSeconds}, EXCLUDED.time_seconds)`,
-          visitCount: sql`GREATEST(${dailyActivity.visitCount}, EXCLUDED.visit_count)`,
-          updatedAt: new Date(),
-        },
-      });
+      }))
+    ).onConflictDoUpdate({
+      target: [dailyActivity.userId, dailyActivity.domain, dailyActivity.date],
+      set: {
+        timeSeconds: sql`GREATEST(${dailyActivity.timeSeconds}, EXCLUDED.time_seconds)`,
+        visitCount: sql`GREATEST(${dailyActivity.visitCount}, EXCLUDED.visit_count)`,
+        updatedAt: new Date(),
+      },
+    });
   }
 
   return cleanedRows.length;
@@ -97,26 +99,26 @@ export async function updateTrackedSitesTotals(userId: string): Promise<void> {
     .where(eq(dailyActivity.userId, userId))
     .groupBy(dailyActivity.domain);
 
-  for (const agg of aggregates) {
-    await db
-      .insert(trackedSites)
-      .values({
+  for (let i = 0; i < aggregates.length; i += BATCH_SIZE) {
+    const batch = aggregates.slice(i, i + BATCH_SIZE);
+    await db.insert(trackedSites).values(
+      batch.map((site) => ({
         userId,
-        domain: agg.domain,
-        totalSeconds: agg.totalSeconds,
-        totalVisits: agg.totalVisits,
-        firstSeen: agg.firstSeen,
-        lastSeen: agg.lastSeen,
-      })
-      .onConflictDoUpdate({
-        target: [trackedSites.userId, trackedSites.domain],
-        set: {
-          totalSeconds: agg.totalSeconds,
-          totalVisits: agg.totalVisits,
-          lastSeen: agg.lastSeen,
-          updatedAt: new Date(),
-        },
-      });
+        domain: site.domain,
+        totalSeconds: site.totalSeconds,
+        totalVisits: site.totalVisits,
+        firstSeen: site.firstSeen,
+        lastSeen: site.lastSeen,
+      }))
+    ).onConflictDoUpdate({
+      target: [trackedSites.userId, trackedSites.domain],
+      set: {
+        totalSeconds: sql`EXCLUDED.total_seconds`,
+        totalVisits: sql`EXCLUDED.total_visits`,
+        lastSeen: sql`EXCLUDED.last_seen`,
+        updatedAt: new Date(),
+      },
+    });
   }
 }
 
@@ -197,30 +199,32 @@ export async function upsertHourlyActivity(
       }
     }
 
-    for (const [, value] of hourlyMap) {
-      await db
-        .insert(hourlyActivity)
-        .values({
+    const hourlyValues = Array.from(hourlyMap.values());
+    
+    for (let i = 0; i < hourlyValues.length; i += BATCH_SIZE) {
+      const batch = hourlyValues.slice(i, i + BATCH_SIZE);
+      await db.insert(hourlyActivity).values(
+        batch.map((value) => ({
           userId,
           domain: value.domain,
           date: dateStart,
           hour: value.hour,
           timeSeconds: value.timeSeconds,
           sessionCount: value.sessionCount,
-        })
-        .onConflictDoUpdate({
-          target: [
-            hourlyActivity.userId,
-            hourlyActivity.domain,
-            hourlyActivity.date,
-            hourlyActivity.hour,
-          ],
-          set: {
-            timeSeconds: sql`GREATEST(${hourlyActivity.timeSeconds}, EXCLUDED.time_seconds)`,
-            sessionCount: sql`${hourlyActivity.sessionCount} + EXCLUDED.session_count`,
-            updatedAt: new Date(),
-          },
-        });
+        }))
+      ).onConflictDoUpdate({
+        target: [
+          hourlyActivity.userId,
+          hourlyActivity.domain,
+          hourlyActivity.date,
+          hourlyActivity.hour,
+        ],
+        set: {
+          timeSeconds: sql`GREATEST(${hourlyActivity.timeSeconds}, EXCLUDED.time_seconds)`,
+          sessionCount: sql`${hourlyActivity.sessionCount} + EXCLUDED.session_count`,
+          updatedAt: new Date(),
+        },
+      });
     }
   }
 }

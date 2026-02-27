@@ -199,11 +199,30 @@ function getTodayRange() {
   }
 }
 
+interface SummaryData {
+  totalSeconds: number
+  totalVisits: number
+  uniqueSites: number
+  dailyTotals: Array<{ date: string; totalSeconds: number; totalVisits: number }>
+  topSites: Array<{ domain: string; totalSeconds: number; totalVisits: number }>
+}
+
+interface CompareData {
+  current: { totalSeconds: number; totalVisits: number }
+  previous: { totalSeconds: number; totalVisits: number }
+  delta: {
+    totalSeconds: number
+    totalSecondsPercent: number
+    totalVisits: number
+    totalVisitsPercent: number
+  }
+}
+
 export default function DashboardPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   const [params, setParams] = useState<{ range?: string }>({})
   const [loading, setLoading] = useState(true)
-  const [summary, setSummary] = useState<any>(null)
-  const [compare, setCompare] = useState<any>(null)
+  const [summary, setSummary] = useState<SummaryData | null>(null)
+  const [compare, setCompare] = useState<CompareData | null>(null)
   const [pomodoroEnabled, setPomodoroEnabled] = useState(false)
 
   useEffect(() => {
@@ -276,7 +295,7 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
           label="vs Yesterday"
           value={timeChange !== undefined ? formatDuration(Math.abs(timeChange)) : '0s'}
           subValue={timeChangePercent !== undefined ? `${Math.abs(Math.round(timeChangePercent))}%` : undefined}
-          trend={timeChange >= 0 ? 'up' : 'down'}
+          trend={(timeChange ?? 0) >= 0 ? 'up' : 'down'}
         />
       </div>
 

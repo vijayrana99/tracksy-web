@@ -13,3 +13,4 @@ build/
 coverage/
 *.tsbuildinfo
 drizzle/
+next-env.d.ts

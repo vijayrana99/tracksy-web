@@ -4,6 +4,8 @@ import { config } from '@/lib/config';
 import { validators } from '@/lib/validators';
 import { syncDevices } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
+import { requireAuth } from '@/lib/auth/middleware';
+import { syncRateLimit } from '@/lib/rate-limit';
 import {
   registerDevice,
   upsertDailyActivity,
@@ -15,6 +17,25 @@ import {
 } from '@/lib/sync/upsert';
 
 export async function POST(request: Request) {
+  const clientIp = request.headers.get('x-forwarded-for') || 'unknown';
+  const rateLimitResult = syncRateLimit(clientIp);
+  
+  if (!rateLimitResult.success) {
+    return NextResponse.json(
+      { error: 'Rate limit exceeded', retryAfter: rateLimitResult.resetAt },
+      { status: 429, headers: { 'Retry-After': String(rateLimitResult.resetAt) } }
+    );
+  }
+
+  try {
+    const authUser = await requireAuth(request.headers);
+  } catch {
+    return NextResponse.json(
+      { error: 'Unauthorized' },
+      { status: 401 }
+    );
+  }
+
   const deviceIdHeader = request.headers.get('X-Device-Id');
 
   if (!deviceIdHeader) {
@@ -24,7 +45,16 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = await request.json();
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: 'Invalid JSON body' },
+      { status: 400 }
+    );
+  }
+
   const parsed = validators.sync.sync.safeParse(body);
 
   if (!parsed.success) {
@@ -62,6 +92,7 @@ export async function POST(request: Request) {
 
   const userId = device.userId;
   let rowsUpserted = 0;
+  let truncated = false;
 
   const limitedDailyActivity = dailyActivity?.slice(0, config.sync.maxDailyRows);
   const limitedIntervals = intervals?.slice(0, config.sync.maxIntervalRows);
@@ -70,12 +101,14 @@ export async function POST(request: Request) {
     console.warn(
       `[sync] Truncating dailyActivity from ${dailyActivity.length} to ${config.sync.maxDailyRows} rows for device ${deviceId}`
     );
+    truncated = true;
   }
 
   if (intervals && intervals.length > config.sync.maxIntervalRows) {
     console.warn(
       `[sync] Truncating intervals from ${intervals.length} to ${config.sync.maxIntervalRows} rows for device ${deviceId}`
     );
+    truncated = true;
   }
 
   try {
@@ -150,6 +183,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       ok: true,
       rowsUpserted,
+      truncated,
       serverTime: new Date().toISOString(),
     });
   } catch (error) {
@@ -159,6 +193,7 @@ export async function POST(request: Request) {
       error: error instanceof Error ? error.message : 'Unknown error',
     });
 
+    console.error('[sync] Error:', error);
     return NextResponse.json(
       { error: 'Sync failed', details: error instanceof Error ? error.message : 'Unknown error' },
       { status: 500 }

@@ -1,13 +1,6 @@
 function required(key: string): string {
   const val = process.env[key]
   if (!val) {
-    const isDev = process.env.NODE_ENV === 'development'
-    if (isDev && key === 'DATABASE_URL') {
-      return process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/tracksy'
-    }
-    if (isDev && key === 'JWT_SECRET') {
-      return process.env.JWT_SECRET || 'dev-secret-key-for-testing-only'
-    }
     throw new Error(`[config] Required environment variable missing: ${key}`)
   }
   return val

@@ -1,9 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { config } from '@/lib/config'
+
+interface User {
+  email: string
+  fullName: string | null
+  avatarUrl: string | null
+}
 
 const navItems = [
   { label: 'Dashboard', href: '/dashboard' },
@@ -42,8 +48,39 @@ export default function DashboardLayout({
   children: React.ReactNode
 }) {
   const pathname = usePathname()
+  const router = useRouter()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [dateRange, setDateRange] = useState('30d')
+  const [user, setUser] = useState<User | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    async function fetchUser() {
+      try {
+        const res = await fetch('/api/auth/me')
+        if (res.ok) {
+          const data = await res.json()
+          setUser(data)
+        } else {
+          router.push('/login')
+        }
+      } catch {
+        router.push('/login')
+      } finally {
+        setLoading(false)
+      }
+    }
+    fetchUser()
+  }, [router])
+
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' })
+    } catch {
+      // ignore errors
+    }
+    router.push('/login')
+  }
 
   const pageTitle = getPageTitle(pathname)
 
@@ -109,14 +146,37 @@ export default function DashboardLayout({
         </nav>
 
         <div className="border-t border-gray-800 p-3">
-          <div className="flex items-center gap-3 px-2 py-2">
-            <div className="h-9 w-9 rounded-full bg-gray-700" />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-gray-200 truncate">user@example.com</p>
-              <p className="text-xs text-gray-500 truncate">user@example.com</p>
+          {loading ? (
+            <div className="flex items-center gap-3 px-2 py-2">
+              <div className="h-9 w-9 rounded-full bg-gray-700 animate-pulse" />
+              <div className="flex-1 min-w-0">
+                <div className="h-4 w-24 bg-gray-700 rounded animate-pulse" />
+                <div className="h-3 w-16 bg-gray-700 rounded mt-1 animate-pulse" />
+              </div>
             </div>
-          </div>
-          <button className="mt-2 w-full rounded-lg px-3 py-2 text-sm text-gray-400 hover:bg-gray-800 hover:text-gray-100 transition-colors text-left">
+          ) : user ? (
+            <div className="flex items-center gap-3 px-2 py-2">
+              <div className="h-9 w-9 rounded-full bg-gray-700 flex items-center justify-center">
+                {user.avatarUrl ? (
+                  <img src={user.avatarUrl} alt="" className="h-9 w-9 rounded-full" />
+                ) : (
+                  <span className="text-sm font-medium text-gray-300">
+                    {user.fullName?.charAt(0) || user.email.charAt(0).toUpperCase()}
+                  </span>
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-gray-200 truncate">
+                  {user.fullName || user.email}
+                </p>
+                <p className="text-xs text-gray-500 truncate">{user.email}</p>
+              </div>
+            </div>
+          ) : null}
+          <button 
+            onClick={handleLogout}
+            className="mt-2 w-full rounded-lg px-3 py-2 text-sm text-gray-400 hover:bg-gray-800 hover:text-gray-100 transition-colors text-left"
+          >
             Logout
           </button>
         </div>

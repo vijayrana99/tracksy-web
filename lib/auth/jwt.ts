@@ -27,23 +27,31 @@ interface GoogleTokenPayload {
   email_verified: boolean
 }
 
-let cachedGoogleKeys: Map<string, JWK> = new Map()
+interface CachedKey {
+  key: JWK
+  fetchedAt: number
+}
+
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000 // 6 hours
+let cachedGoogleKeys: Map<string, CachedKey> = new Map()
 
 async function getGoogleKey(kid: string): Promise<JWK | undefined> {
-  if (cachedGoogleKeys.has(kid)) {
-    return cachedGoogleKeys.get(kid)
+  const cached = cachedGoogleKeys.get(kid)
+  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
+    return cached.key
   }
 
   const response = await fetch(GOOGLE_JWKS_URI)
   const jwks = await response.json() as { keys: JWK[] }
 
+  cachedGoogleKeys.clear()
   for (const key of jwks.keys) {
     if (key.kid) {
-      cachedGoogleKeys.set(key.kid, key)
+      cachedGoogleKeys.set(key.kid, { key, fetchedAt: Date.now() })
     }
   }
 
-  return cachedGoogleKeys.get(kid)
+  return cachedGoogleKeys.get(kid)?.key
 }
 
 export async function signAccessToken(payload: AccessTokenPayload): Promise<string> {

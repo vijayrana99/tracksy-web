@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+export const domainSchema = z.string()
+  .min(1, 'Domain is required')
+  .max(253, 'Domain too long')
+  .regex(/^[a-z0-9][a-z0-9.-]*[a-z0-9]$/, 'Invalid domain format');
+
 export const auth = {
   register: z.object({
     email: z.string().email(),
@@ -30,7 +35,7 @@ export const auth = {
 const dailyActivitySchema = z
   .array(
     z.object({
-      domain: z.string(),
+      domain: domainSchema,
       date: z.string().transform((val) => new Date(val)),
       timeSeconds: z.number().int(),
       visitCount: z.number().int(),
@@ -41,7 +46,7 @@ const dailyActivitySchema = z
 const intervalsSchema = z
   .array(
     z.object({
-      domain: z.string(),
+      domain: domainSchema,
       date: z.string().transform((val) => new Date(val)),
       startedAt: z.string().transform((val) => new Date(val)),
       endedAt: z.string().transform((val) => new Date(val)),
@@ -67,14 +72,14 @@ const settingsSchema = z
     blocked: z
       .array(
         z.object({
-          domain: z.string(),
+          domain: domainSchema,
         })
       )
       .optional(),
     restrictions: z
       .array(
         z.object({
-          domain: z.string(),
+          domain: domainSchema,
           limitSeconds: z.number().int(),
         })
       )
@@ -82,7 +87,7 @@ const settingsSchema = z
     notifications: z
       .array(
         z.object({
-          domain: z.string(),
+          domain: domainSchema,
           thresholdSeconds: z.number().int(),
           customMessage: z.string().optional(),
         })
@@ -91,7 +96,7 @@ const settingsSchema = z
     deferrals: z
       .array(
         z.object({
-          domain: z.string(),
+          domain: domainSchema,
           deferredUntil: z.string().transform((val) => new Date(val)),
         })
       )
@@ -111,13 +116,6 @@ const settingsSchema = z
   .optional()
 
 export const sync = {
-  base: z.object({
-    deviceId: z.string(),
-    dailyActivity: dailyActivitySchema,
-    intervals: intervalsSchema,
-    settings: settingsSchema,
-  }),
-
   sync: z.object({
     deviceId: z.string(),
     dailyActivity: dailyActivitySchema,
@@ -133,7 +131,7 @@ export const sync = {
     trackedSites: z
       .array(
         z.object({
-          domain: z.string(),
+          domain: domainSchema,
           faviconUrl: z.string().optional(),
           totalSeconds: z.number().int().optional(),
           totalVisits: z.number().int().optional(),
@@ -159,13 +157,13 @@ export const settings = {
   }),
 
   blocked: z.object({
-    domains: z.array(z.string()),
+    domains: z.array(domainSchema),
   }),
 
   limits: z.object({
     restrictions: z.array(
       z.object({
-        domain: z.string(),
+        domain: domainSchema,
         limitSeconds: z.number().int(),
       })
     ),
@@ -174,7 +172,7 @@ export const settings = {
   notifications: z.object({
     notifications: z.array(
       z.object({
-        domain: z.string(),
+        domain: domainSchema,
         thresholdSeconds: z.number().int(),
         customMessage: z.string().optional(),
       })
@@ -185,7 +183,7 @@ export const settings = {
   deferrals: z.object({
     deferrals: z.array(
       z.object({
-        domain: z.string(),
+        domain: domainSchema,
         deferredUntil: z.string().transform((val) => new Date(val)),
       })
     ),
@@ -221,7 +219,7 @@ export const stats = {
   }),
 
   domain: z.object({
-    domain: z.string(),
+    domain: domainSchema,
     from: z.string().transform((val) => new Date(val)),
     to: z.string().transform((val) => new Date(val)),
   }),

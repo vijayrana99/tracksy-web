@@ -17,7 +17,16 @@ import {
 import { eq } from 'drizzle-orm';
 
 export async function POST(request: Request) {
-  const body = await request.json();
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: 'Invalid JSON body' },
+      { status: 400 }
+    );
+  }
+
   const parsed = validators.auth.register.safeParse(body);
 
   if (!parsed.success) {
@@ -36,16 +45,24 @@ export async function POST(request: Request) {
     );
   }
 
-  const existingUser = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.email, email.toLowerCase()))
-    .limit(1);
+  try {
+    const existingUser = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, email.toLowerCase()))
+      .limit(1);
 
-  if (existingUser.length > 0) {
+    if (existingUser.length > 0) {
+      return NextResponse.json(
+        { error: 'Email already in use' },
+        { status: 409 }
+      );
+    }
+  } catch (error) {
+    console.error('[register] Error checking existing user:', error);
     return NextResponse.json(
-      { error: 'Email already in use' },
-      { status: 409 }
+      { error: 'Internal server error' },
+      { status: 500 }
     );
   }
 
@@ -56,84 +73,96 @@ export async function POST(request: Request) {
   const refreshExpiresDays = parseInt(config.auth.refreshExpires.replace('d', ''), 10);
   refreshExpires.setDate(refreshExpires.getDate() + refreshExpiresDays);
 
-  const [user] = await db
-    .insert(users)
-    .values({
-      email: email.toLowerCase(),
-      passwordHash,
-      fullName: fullName ?? null,
-      emailVerified: config.features.emailVerification ? null : now,
-    })
-    .returning({
-      id: users.id,
-      email: users.email,
-      fullName: users.fullName,
-      avatarUrl: users.avatarUrl,
-      timezone: users.timezone,
-      emailVerified: users.emailVerified,
-      createdAt: users.createdAt,
-      updatedAt: users.updatedAt,
+  try {
+    const result = await db.transaction(async (tx) => {
+      const [user] = await tx
+        .insert(users)
+        .values({
+          email: email.toLowerCase(),
+          passwordHash,
+          fullName: fullName ?? null,
+          emailVerified: config.features.emailVerification ? null : now,
+        })
+        .returning({
+          id: users.id,
+          email: users.email,
+          fullName: users.fullName,
+          avatarUrl: users.avatarUrl,
+          timezone: users.timezone,
+          emailVerified: users.emailVerified,
+          createdAt: users.createdAt,
+          updatedAt: users.updatedAt,
+        });
+
+      await tx.insert(userPreferences).values({
+        userId: user.id,
+      });
+
+      await tx.insert(pomodoroSettings).values({
+        userId: user.id,
+      });
+
+      await tx.insert(notificationSettings).values({
+        userId: user.id,
+      });
+
+      await tx.insert(extensionMetadata).values({
+        userId: user.id,
+      });
+
+      let emailVerified = !!user.emailVerified;
+
+      if (config.features.emailVerification) {
+        const verificationToken = crypto.randomBytes(32).toString('hex');
+        let verificationExpires = new Date(now);
+        verificationExpires.setDate(verificationExpires.getDate() + 1);
+
+        await tx.insert(emailVerifications).values({
+          userId: user.id,
+          token: verificationToken,
+          expiresAt: verificationExpires,
+        });
+
+        emailVerified = false;
+      }
+
+      return { user, emailVerified };
     });
 
-  await db.insert(userPreferences).values({
-    userId: user.id,
-  });
-
-  await db.insert(pomodoroSettings).values({
-    userId: user.id,
-  });
-
-  await db.insert(notificationSettings).values({
-    userId: user.id,
-  });
-
-  await db.insert(extensionMetadata).values({
-    userId: user.id,
-  });
-
-  let emailVerified = !!user.emailVerified;
-
-  if (config.features.emailVerification) {
-    const verificationToken = crypto.randomBytes(32).toString('hex');
-    let verificationExpires = new Date(now);
-    verificationExpires.setDate(verificationExpires.getDate() + 1);
-
-    await db.insert(emailVerifications).values({
-      userId: user.id,
-      token: verificationToken,
-      expiresAt: verificationExpires,
+    const accessToken = await signAccessToken({
+      userId: result.user.id,
+      email: result.user.email,
     });
 
-    emailVerified = false;
+    const refreshToken = signRefreshToken();
+    const refreshTokenHash = hashToken(refreshToken);
+
+    await db.insert(refreshTokens).values({
+      userId: result.user.id,
+      tokenHash: refreshTokenHash,
+      expiresAt: refreshExpires,
+    });
+
+    return NextResponse.json({
+      user: {
+        id: result.user.id,
+        email: result.user.email,
+        fullName: result.user.fullName,
+        avatarUrl: result.user.avatarUrl,
+        timezone: result.user.timezone,
+        emailVerified: result.emailVerified,
+        createdAt: result.user.createdAt,
+        updatedAt: result.user.updatedAt,
+      },
+      accessToken,
+      refreshToken,
+      emailVerified: result.emailVerified,
+    });
+  } catch (error) {
+    console.error('[register] Error creating user:', error);
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    );
   }
-
-  const accessToken = await signAccessToken({
-    userId: user.id,
-    email: user.email,
-  });
-
-  const refreshToken = signRefreshToken();
-  const refreshTokenHash = hashToken(refreshToken);
-
-  await db.insert(refreshTokens).values({
-    userId: user.id,
-    tokenHash: refreshTokenHash,
-    expiresAt: refreshExpires,
-  });
-
-  return NextResponse.json({
-    user: {
-      id: user.id,
-      email: user.email,
-      fullName: user.fullName,
-      avatarUrl: user.avatarUrl,
-      timezone: user.timezone,
-      emailVerified,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-    },
-    accessToken,
-    refreshToken,
-    emailVerified,
-  });
 }

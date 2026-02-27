@@ -4,6 +4,7 @@ import { db } from '@/lib/db/client';
 import { config } from '@/lib/config';
 import { signAccessToken, signRefreshToken, hashToken } from '@/lib/auth/jwt';
 import { validators } from '@/lib/validators';
+import { authRateLimit } from '@/lib/rate-limit';
 import {
   users,
   userPreferences,
@@ -12,10 +13,29 @@ import {
   extensionMetadata,
   refreshTokens,
 } from '@/lib/db/schema';
-import { eq, and, isNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
 export async function POST(request: Request) {
-  const body = await request.json();
+  const clientIp = request.headers.get('x-forwarded-for') || 'unknown';
+  const rateLimitResult = authRateLimit(clientIp);
+  
+  if (!rateLimitResult.success) {
+    return NextResponse.json(
+      { error: 'Rate limit exceeded', retryAfter: rateLimitResult.resetAt },
+      { status: 429, headers: { 'Retry-After': String(rateLimitResult.resetAt) } }
+    );
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: 'Invalid JSON body' },
+      { status: 400 }
+    );
+  }
+
   const parsed = validators.auth.login.safeParse(body);
 
   if (!parsed.success) {
@@ -27,70 +47,78 @@ export async function POST(request: Request) {
 
   const { email, password } = parsed.data;
 
-  const [user] = await db
-    .select({
-      id: users.id,
-      email: users.email,
-      passwordHash: users.passwordHash,
-      fullName: users.fullName,
-      avatarUrl: users.avatarUrl,
-      timezone: users.timezone,
-      emailVerified: users.emailVerified,
-      createdAt: users.createdAt,
-      updatedAt: users.updatedAt,
-    })
-    .from(users)
-    .where(eq(users.email, email.toLowerCase()))
-    .limit(1);
+  try {
+    const [user] = await db
+      .select({
+        id: users.id,
+        email: users.email,
+        passwordHash: users.passwordHash,
+        fullName: users.fullName,
+        avatarUrl: users.avatarUrl,
+        timezone: users.timezone,
+        emailVerified: users.emailVerified,
+        createdAt: users.createdAt,
+        updatedAt: users.updatedAt,
+      })
+      .from(users)
+      .where(eq(users.email, email.toLowerCase()))
+      .limit(1);
 
-  if (!user || !user.passwordHash) {
-    return NextResponse.json(
-      { error: 'Invalid credentials' },
-      { status: 401 }
-    );
-  }
+    if (!user || !user.passwordHash) {
+      return NextResponse.json(
+        { error: 'Invalid credentials' },
+        { status: 401 }
+      );
+    }
 
-  const isValid = await bcrypt.compare(password, user.passwordHash);
+    const isValid = await bcrypt.compare(password, user.passwordHash);
 
-  if (!isValid) {
-    return NextResponse.json(
-      { error: 'Invalid credentials' },
-      { status: 401 }
-    );
-  }
+    if (!isValid) {
+      return NextResponse.json(
+        { error: 'Invalid credentials' },
+        { status: 401 }
+      );
+    }
 
-  const now = new Date();
-  let refreshExpires = new Date(now);
-  const refreshExpiresDays = parseInt(config.auth.refreshExpires.replace('d', ''), 10);
-  refreshExpires.setDate(refreshExpires.getDate() + refreshExpiresDays);
+    const now = new Date();
+    let refreshExpires = new Date(now);
+    const refreshExpiresDays = parseInt(config.auth.refreshExpires.replace('d', ''), 10);
+    refreshExpires.setDate(refreshExpires.getDate() + refreshExpiresDays);
 
-  const accessToken = await signAccessToken({
-    userId: user.id,
-    email: user.email,
-  });
-
-  const refreshToken = signRefreshToken();
-  const refreshTokenHash = hashToken(refreshToken);
-
-  await db.insert(refreshTokens).values({
-    userId: user.id,
-    tokenHash: refreshTokenHash,
-    expiresAt: refreshExpires,
-  });
-
-  return NextResponse.json({
-    user: {
-      id: user.id,
+    const accessToken = await signAccessToken({
+      userId: user.id,
       email: user.email,
-      fullName: user.fullName,
-      avatarUrl: user.avatarUrl,
-      timezone: user.timezone,
+    });
+
+    const refreshToken = signRefreshToken();
+    const refreshTokenHash = hashToken(refreshToken);
+
+    await db.insert(refreshTokens).values({
+      userId: user.id,
+      tokenHash: refreshTokenHash,
+      expiresAt: refreshExpires,
+    });
+
+    return NextResponse.json({
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        avatarUrl: user.avatarUrl,
+        timezone: user.timezone,
+        emailVerified: !!user.emailVerified,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+      },
+      accessToken,
+      refreshToken,
       emailVerified: !!user.emailVerified,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-    },
-    accessToken,
-    refreshToken,
-    emailVerified: !!user.emailVerified,
-  });
+    });
+  } catch (error) {
+    console.error('[login] Error:', error);
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    );
+  }
 }
