@@ -1,0 +1,96 @@
+import { NextResponse } from 'next/server';
+import bcrypt from 'bcryptjs';
+import { db } from '@/lib/db/client';
+import { config } from '@/lib/config';
+import { signAccessToken, signRefreshToken, hashToken } from '@/lib/auth/jwt';
+import { validators } from '@/lib/validators';
+import {
+  users,
+  userPreferences,
+  pomodoroSettings,
+  notificationSettings,
+  extensionMetadata,
+  refreshTokens,
+} from '@/lib/db/schema';
+import { eq, and, isNull } from 'drizzle-orm';
+
+export async function POST(request: Request) {
+  const body = await request.json();
+  const parsed = validators.auth.login.safeParse(body);
+
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: 'Invalid request', details: parsed.error.flatten() },
+      { status: 400 }
+    );
+  }
+
+  const { email, password } = parsed.data;
+
+  const [user] = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      passwordHash: users.passwordHash,
+      fullName: users.fullName,
+      avatarUrl: users.avatarUrl,
+      timezone: users.timezone,
+      emailVerified: users.emailVerified,
+      createdAt: users.createdAt,
+      updatedAt: users.updatedAt,
+    })
+    .from(users)
+    .where(eq(users.email, email.toLowerCase()))
+    .limit(1);
+
+  if (!user || !user.passwordHash) {
+    return NextResponse.json(
+      { error: 'Invalid credentials' },
+      { status: 401 }
+    );
+  }
+
+  const isValid = await bcrypt.compare(password, user.passwordHash);
+
+  if (!isValid) {
+    return NextResponse.json(
+      { error: 'Invalid credentials' },
+      { status: 401 }
+    );
+  }
+
+  const now = new Date();
+  let refreshExpires = new Date(now);
+  const refreshExpiresDays = parseInt(config.auth.refreshExpires.replace('d', ''), 10);
+  refreshExpires.setDate(refreshExpires.getDate() + refreshExpiresDays);
+
+  const accessToken = await signAccessToken({
+    userId: user.id,
+    email: user.email,
+  });
+
+  const refreshToken = signRefreshToken();
+  const refreshTokenHash = hashToken(refreshToken);
+
+  await db.insert(refreshTokens).values({
+    userId: user.id,
+    tokenHash: refreshTokenHash,
+    expiresAt: refreshExpires,
+  });
+
+  return NextResponse.json({
+    user: {
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      avatarUrl: user.avatarUrl,
+      timezone: user.timezone,
+      emailVerified: !!user.emailVerified,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    },
+    accessToken,
+    refreshToken,
+    emailVerified: !!user.emailVerified,
+  });
+}
