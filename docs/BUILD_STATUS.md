@@ -492,10 +492,25 @@ npm run dev
 npm run db:generate
 npm run db:migrate
 npm run db:studio
+npm run db:seed        # Seed sample users with data
+```
+
+## SEED DATA
+
+The seed script (`scripts/seed.ts`) creates sample users with 14 days of browsing history:
+
+| Email | Password |
+|-------|----------|
+| demo@tracksy.app | demo123 |
+| john@example.com | john123 |
+
+**Note:** To re-seed, first delete existing users:
+```sql
+DELETE FROM users;  -- cascades to all related tables
 ```
 
 ---
 
-*Document Version: 1.1*
+*Document Version: 1.2*
 *Created: 2026-02-26*
-*Updated: 2026-02-27*
+*Updated: 2026-02-28*

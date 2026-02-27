@@ -162,6 +162,27 @@ bun run typecheck   # TypeScript check
 bun run db:generate # Generate migrations
 bun run db:migrate  # Run migrations
 bun run db:studio   # Open Drizzle Studio
+bun run db:seed     # Seed sample users with data
+```
+
+## Sample Data
+
+To test the application, you can seed the database with sample users:
+
+```bash
+bun run db:seed
+```
+
+This creates 2 users with 14 days of browsing history:
+
+| Email | Password |
+|-------|----------|
+| demo@tracksy.app | demo123 |
+| john@example.com | john123 |
+
+**Note:** To re-seed, first delete existing users:
+```sql
+DELETE FROM users;
 ```
 
 ## Self-Hosting
