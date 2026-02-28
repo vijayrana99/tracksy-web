@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { verifyAccessToken } from '@/lib/auth/jwt'
+import { verifyAccessTokenEdge } from '@/lib/auth/jwt.edge'
 
 const PUBLIC_PATHS = ['/login', '/register', '/api/auth', '/_next', '/favicon.ico']
 
@@ -14,8 +14,13 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
+  const jwtSecret = process.env.JWT_SECRET
+  if (!jwtSecret) {
+    return NextResponse.redirect(new URL('/login', request.url))
+  }
+
   try {
-    await verifyAccessToken(token)
+    await verifyAccessTokenEdge(token, jwtSecret)
     return NextResponse.next()
   } catch {
     return NextResponse.redirect(new URL('/login', request.url))

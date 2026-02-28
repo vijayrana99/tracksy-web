@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { config } from '@/lib/config'
+const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME ?? 'Tracksy'
 
 interface NavItem {
   label: string
@@ -50,7 +50,7 @@ export function Sidebar({ user, onLogout }: SidebarProps) {
     <aside className="fixed left-0 top-0 h-screen w-60 border-r border-gray-800 bg-gray-950 flex flex-col">
       <div className="flex h-16 items-center gap-2 border-b border-gray-800 px-4">
         <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-500 to-purple-600" />
-        <span className="text-lg font-semibold text-gray-100">{config.app.name}</span>
+        <span className="text-lg font-semibold text-gray-100">{APP_NAME}</span>
       </div>
 
       <nav className="flex-1 space-y-1 p-3 overflow-y-auto">
@@ -60,11 +60,10 @@ export function Sidebar({ user, onLogout }: SidebarProps) {
               <>
                 <button
                   onClick={() => setSettingsOpen(!settingsOpen)}
-                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm transition-colors ${
-                    isSettingsPage
-                      ? 'bg-gray-800 text-gray-100'
-                      : 'text-gray-400 hover:bg-gray-800 hover:text-gray-100'
-                  }`}
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm transition-colors ${isSettingsPage
+                    ? 'bg-gray-800 text-gray-100'
+                    : 'text-gray-400 hover:bg-gray-800 hover:text-gray-100'
+                    }`}
                 >
                   <span>{item.label}</span>
                   <svg
@@ -82,11 +81,10 @@ export function Sidebar({ user, onLogout }: SidebarProps) {
                       <Link
                         key={subItem.href}
                         href={subItem.href}
-                        className={`block rounded-lg px-3 py-1.5 text-sm transition-colors ${
-                          pathname === subItem.href
-                            ? 'bg-gray-800 text-gray-100'
-                            : 'text-gray-400 hover:bg-gray-800 hover:text-gray-100'
-                        }`}
+                        className={`block rounded-lg px-3 py-1.5 text-sm transition-colors ${pathname === subItem.href
+                          ? 'bg-gray-800 text-gray-100'
+                          : 'text-gray-400 hover:bg-gray-800 hover:text-gray-100'
+                          }`}
                       >
                         {subItem.label}
                       </Link>
@@ -97,11 +95,10 @@ export function Sidebar({ user, onLogout }: SidebarProps) {
             ) : (
               <Link
                 href={item.href}
-                className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
-                  pathname === item.href || pathname.startsWith(item.href + '/')
-                    ? 'bg-gray-800 text-gray-100'
-                    : 'text-gray-400 hover:bg-gray-800 hover:text-gray-100'
-                }`}
+                className={`block rounded-lg px-3 py-2 text-sm transition-colors ${pathname === item.href || pathname.startsWith(item.href + '/')
+                  ? 'bg-gray-800 text-gray-100'
+                  : 'text-gray-400 hover:bg-gray-800 hover:text-gray-100'
+                  }`}
               >
                 {item.label}
               </Link>

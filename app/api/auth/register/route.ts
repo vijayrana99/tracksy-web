@@ -143,7 +143,9 @@ export async function POST(request: Request) {
       expiresAt: refreshExpires,
     });
 
-    return NextResponse.json({
+    const isProduction = process.env.NODE_ENV === 'production'
+
+    const response = NextResponse.json({
       user: {
         id: result.user.id,
         email: result.user.email,
@@ -157,7 +159,25 @@ export async function POST(request: Request) {
       accessToken,
       refreshToken,
       emailVerified: result.emailVerified,
-    });
+    })
+
+    response.cookies.set('access_token', accessToken, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 60 * 15,
+    })
+
+    response.cookies.set('refresh_token', refreshToken, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'lax',
+      path: '/api/auth/refresh',
+      maxAge: 60 * 60 * 24 * refreshExpiresDays,
+    })
+
+    return response
   } catch (error) {
     console.error('[register] Error creating user:', error);
     return NextResponse.json(

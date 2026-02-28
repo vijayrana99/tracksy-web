@@ -40,5 +40,11 @@ export async function POST(request: Request) {
       )
     );
 
-  return NextResponse.json({ ok: true });
+  const response = NextResponse.json({ ok: true })
+
+  // Clear both auth cookies
+  response.cookies.set('access_token', '', { maxAge: 0, path: '/' })
+  response.cookies.set('refresh_token', '', { maxAge: 0, path: '/api/auth/refresh' })
+
+  return response
 }

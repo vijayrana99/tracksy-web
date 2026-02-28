@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo, useCallback } from 'react'
 import { formatDuration } from '@/lib/utils/time'
-import { config } from '@/lib/config'
+const SITE_CATEGORIES_ENABLED = process.env.NEXT_PUBLIC_FEATURE_SITE_CATEGORIES !== 'false'
 import {
   BarChart,
   Bar,
@@ -67,11 +67,10 @@ function DateSelector({
         <button
           key={date}
           onClick={() => onSelect(date)}
-          className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-            date === selected
+          className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === selected
               ? 'bg-blue-600 text-white'
               : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
-          }`}
+            }`}
         >
           {new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
         </button>
@@ -335,7 +334,7 @@ export default function DomainPage({
         </div>
       </div>
 
-      {config.features.siteCategories && (
+      {SITE_CATEGORIES_ENABLED && (
         <div className="rounded-xl border border-gray-800 bg-gray-900/50 p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h3 className="text-sm font-medium text-gray-200">Category</h3>

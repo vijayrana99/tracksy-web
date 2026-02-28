@@ -18,7 +18,7 @@ import { eq } from 'drizzle-orm';
 export async function POST(request: Request) {
   const clientIp = request.headers.get('x-forwarded-for') || 'unknown';
   const rateLimitResult = authRateLimit(clientIp);
-  
+
   if (!rateLimitResult.success) {
     return NextResponse.json(
       { error: 'Rate limit exceeded', retryAfter: rateLimitResult.resetAt },
@@ -99,7 +99,9 @@ export async function POST(request: Request) {
       expiresAt: refreshExpires,
     });
 
-    return NextResponse.json({
+    const isProduction = process.env.NODE_ENV === 'production'
+
+    const response = NextResponse.json({
       user: {
         id: user.id,
         email: user.email,
@@ -113,7 +115,27 @@ export async function POST(request: Request) {
       accessToken,
       refreshToken,
       emailVerified: !!user.emailVerified,
-    });
+    })
+
+    // Access token cookie — short-lived, matches JWT expiry (default 15m)
+    response.cookies.set('access_token', accessToken, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 60 * 15, // 15 minutes in seconds
+    })
+
+    // Refresh token cookie — long-lived (default 90d)
+    response.cookies.set('refresh_token', refreshToken, {
+      httpOnly: true,
+      secure: isProduction,
+      sameSite: 'lax',
+      path: '/api/auth/refresh',
+      maxAge: 60 * 60 * 24 * refreshExpiresDays,
+    })
+
+    return response
   } catch (error) {
     console.error('[login] Error:', error);
     return NextResponse.json(

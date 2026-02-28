@@ -6,19 +6,29 @@ export interface AuthUser {
 }
 
 export async function requireAuth(headers: Headers): Promise<AuthUser> {
-  const authHeader = headers.get('Authorization')
-  
-  if (!authHeader) {
+  let authHeader = headers.get('Authorization')
+  let token: string | undefined
+
+  if (authHeader) {
+    const parts = authHeader.split(' ')
+    if (parts.length === 2 && parts[0] === 'Bearer') {
+      token = parts[1]
+    }
+  }
+
+  if (!token) {
+    const cookieHeader = headers.get('cookie')
+    if (cookieHeader) {
+      const cookies = Object.fromEntries(
+        cookieHeader.split('; ').map(c => c.split('='))
+      )
+      token = cookies['access_token']
+    }
+  }
+
+  if (!token) {
     throw new Error('Missing authorization header')
   }
-
-  const parts = authHeader.split(' ')
-  
-  if (parts.length !== 2 || parts[0] !== 'Bearer') {
-    throw new Error('Invalid authorization header format')
-  }
-
-  const token = parts[1]
 
   try {
     const payload = await verifyAccessToken(token)

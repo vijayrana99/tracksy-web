@@ -3,7 +3,10 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { config } from '@/lib/config'
+
+
+const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME ?? 'Tracksy'
+const REGISTRATION_ENABLED = process.env.NEXT_PUBLIC_FEATURE_REGISTRATION !== 'false'
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -50,7 +53,7 @@ export default function RegisterPage() {
     }
   }
 
-  if (!config.features.registration) {
+  if (!REGISTRATION_ENABLED) {
     return null
   }
 
@@ -58,7 +61,7 @@ export default function RegisterPage() {
     <div className="min-h-screen flex items-center justify-center bg-gray-950 px-4">
       <div className="w-full max-w-md space-y-8">
         <div className="text-center">
-          <h1 className="text-3xl font-bold text-white">{config.app.name}</h1>
+          <h1 className="text-3xl font-bold text-white">{APP_NAME}</h1>
           <p className="mt-2 text-gray-400">Create your account</p>
         </div>
 

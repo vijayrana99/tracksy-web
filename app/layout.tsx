@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
-import { config } from '@/lib/config'
 import './globals.css'
 
+const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME ?? 'Tracksy'
+
 export const metadata: Metadata = {
-  title: config.app.name,
+  title: APP_NAME,
   description: 'Track your time and productivity',
 }
 

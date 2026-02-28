@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { config } from '@/lib/config'
+const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME ?? 'Tracksy'
 
 interface User {
   email: string
@@ -37,7 +37,7 @@ const dateRangeOptions = [
 function getPageTitle(pathname: string): string {
   const segments = pathname.split('/').filter(Boolean)
   if (segments.length === 0) return 'Dashboard'
-  
+
   const page = segments[0]
   return page.charAt(0).toUpperCase() + page.slice(1)
 }
@@ -89,7 +89,7 @@ export default function DashboardLayout({
       <aside className="fixed left-0 top-0 h-screen w-60 border-r border-gray-800 bg-gray-950 flex flex-col">
         <div className="flex h-16 items-center gap-2 border-b border-gray-800 px-4">
           <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-500 to-purple-600" />
-          <span className="text-lg font-semibold text-gray-100">{config.app.name}</span>
+          <span className="text-lg font-semibold text-gray-100">{APP_NAME}</span>
         </div>
 
         <nav className="flex-1 space-y-1 p-3">
@@ -117,11 +117,10 @@ export default function DashboardLayout({
                         <Link
                           key={subItem.href}
                           href={subItem.href}
-                          className={`block rounded-lg px-3 py-1.5 text-sm transition-colors ${
-                            pathname === subItem.href
-                              ? 'bg-gray-800 text-gray-100'
-                              : 'text-gray-400 hover:bg-gray-800 hover:text-gray-100'
-                          }`}
+                          className={`block rounded-lg px-3 py-1.5 text-sm transition-colors ${pathname === subItem.href
+                            ? 'bg-gray-800 text-gray-100'
+                            : 'text-gray-400 hover:bg-gray-800 hover:text-gray-100'
+                            }`}
                         >
                           {subItem.label}
                         </Link>
@@ -132,11 +131,10 @@ export default function DashboardLayout({
               ) : (
                 <Link
                   href={item.href}
-                  className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
-                    pathname === item.href || pathname.startsWith(item.href + '/')
-                      ? 'bg-gray-800 text-gray-100'
-                      : 'text-gray-400 hover:bg-gray-800 hover:text-gray-100'
-                  }`}
+                  className={`block rounded-lg px-3 py-2 text-sm transition-colors ${pathname === item.href || pathname.startsWith(item.href + '/')
+                    ? 'bg-gray-800 text-gray-100'
+                    : 'text-gray-400 hover:bg-gray-800 hover:text-gray-100'
+                    }`}
                 >
                   {item.label}
                 </Link>
@@ -173,7 +171,7 @@ export default function DashboardLayout({
               </div>
             </div>
           ) : null}
-          <button 
+          <button
             onClick={handleLogout}
             className="mt-2 w-full rounded-lg px-3 py-2 text-sm text-gray-400 hover:bg-gray-800 hover:text-gray-100 transition-colors text-left"
           >
@@ -192,11 +190,10 @@ export default function DashboardLayout({
                 <button
                   key={option.value}
                   onClick={() => setDateRange(option.value)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                    dateRange === option.value
-                      ? 'bg-gray-800 text-gray-100'
-                      : 'text-gray-400 hover:text-gray-200'
-                  }`}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${dateRange === option.value
+                    ? 'bg-gray-800 text-gray-100'
+                    : 'text-gray-400 hover:text-gray-200'
+                    }`}
                 >
                   {option.label}
                 </button>
