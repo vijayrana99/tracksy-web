@@ -10,7 +10,14 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "bun run scripts/seed.ts",
     "db:studio": "drizzle-kit studio",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
     "next": "^15.3.0",
@@ -25,14 +32,17 @@
     "@paralleldrive/cuid2": "^2.2.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.58.2",
     "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "@types/node": "^22.10.0",
-    "drizzle-kit": "^0.29.0",
-    "typescript": "^5.6.3",
-    "tailwindcss": "^3.4.17",
+    "@vitest/coverage-v8": "^4.0.18",
     "autoprefixer": "^10.4.20",
-    "postcss": "^8.4.49"
+    "drizzle-kit": "^0.29.0",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.6.3",
+    "vitest": "^4.0.18"
   }
 }

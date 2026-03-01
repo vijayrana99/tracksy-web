@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const domainSchema = z.string()
   .min(1, 'Domain is required')
   .max(253, 'Domain too long')
-  .regex(/^[a-z0-9][a-z0-9.-]*[a-z0-9]$/, 'Invalid domain format');
+  .regex(/^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))*$/, 'Invalid domain format');
 
 export const auth = {
   register: z.object({
@@ -19,12 +19,12 @@ export const auth = {
 
   google: z.object({
     idToken: z.string(),
-    deviceId: z.string(),
+    deviceId: z.string().optional(),
   }),
 
   refresh: z.object({
     refreshToken: z.string(),
-    deviceId: z.string(),
+    deviceId: z.string().optional(),
   }),
 
   logout: z.object({
@@ -288,4 +288,5 @@ export const validators = {
   categories,
   pomodoro,
   account,
+  domainSchema,
 };

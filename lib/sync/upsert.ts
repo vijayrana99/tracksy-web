@@ -105,10 +105,10 @@ export async function updateTrackedSitesTotals(userId: string): Promise<void> {
       batch.map((site) => ({
         userId,
         domain: site.domain,
-        totalSeconds: site.totalSeconds,
-        totalVisits: site.totalVisits,
-        firstSeen: site.firstSeen,
-        lastSeen: site.lastSeen,
+        totalSeconds: Number(site.totalSeconds),
+        totalVisits: Number(site.totalVisits),
+        firstSeen: new Date(site.firstSeen),
+        lastSeen: new Date(site.lastSeen),
       }))
     ).onConflictDoUpdate({
       target: [trackedSites.userId, trackedSites.domain],
@@ -200,7 +200,7 @@ export async function upsertHourlyActivity(
     }
 
     const hourlyValues = Array.from(hourlyMap.values());
-    
+
     for (let i = 0; i < hourlyValues.length; i += BATCH_SIZE) {
       const batch = hourlyValues.slice(i, i + BATCH_SIZE);
       await db.insert(hourlyActivity).values(
