@@ -131,6 +131,206 @@ export const userPreferences = pgTable('user_preferences', {
   showChangelog: boolean('show_changelog').notNull().default(true),
   installDate: timestamp('install_date', { withTimezone: true }),
   timezone: text('timezone'),
+  aiSuggestionsEnabled: boolean('ai_suggestions_enabled').notNull().default(true),
+  suggestionAggressiveness: integer('suggestion_aggressiveness').notNull().default(3),
+  maxNudgesPerDay: integer('max_nudges_per_day').notNull().default(5),
+  quietHoursStart: text('quiet_hours_start'), // "HH:mm"
+  quietHoursEnd: text('quiet_hours_end'),     // "HH:mm"
+  preferredChannel: text('preferred_channel').notNull().default('browser'),
+  wellbeingEnabled: boolean('wellbeing_enabled').notNull().default(false),
+  shareAnonymisedData: boolean('share_anonymised_data').notNull().default(false),
+  goalsDashboardVisible: boolean('goals_dashboard_visible').notNull().default(true),
+  pageLevelTrackingEnabled: boolean('page_level_tracking_enabled').notNull().default(false),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ── AI & Goals Tables ────────────────────────────────────────────────────────
+
+export const userGoals = pgTable('user_goals', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  goalType: text('goal_type').notNull(), // daily_limit, weekly_limit, daily_minimum, weekly_minimum, streak
+  scope: text('scope').notNull(),    // domain, category, total
+  domain: text('domain'),
+  category: text('category'),
+  targetSeconds: integer('target_seconds'),
+  targetDays: integer('target_days'),
+  label: text('label'),
+  startsOn: timestamp('starts_on', { withTimezone: true }),
+  endsOn: timestamp('ends_on', { withTimezone: true }),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  userIdIdx: index('user_goals_user_id_idx').on(table.userId),
+}));
+
+export const goalProgress = pgTable('goal_progress', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  goalId: uuid('goal_id').notNull().references(() => userGoals.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  date: timestamp('date', { withTimezone: true }).notNull(),
+  actualValue: integer('actual_value').notNull(), // seconds or days
+  targetValue: integer('target_value').notNull(),
+  isMet: boolean('is_met').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  goalDateIdx: uniqueIndex('goal_progress_goal_date_idx').on(table.goalId, table.date),
+  userIdDateIdx: index('goal_progress_user_id_date_idx').on(table.userId, table.date),
+}));
+
+export const focusBlocks = pgTable('focus_blocks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  label: text('label'),
+  scheduledStart: timestamp('scheduled_start', { withTimezone: true }).notNull(),
+  scheduledEnd: timestamp('scheduled_end', { withTimezone: true }).notNull(),
+  actualStart: timestamp('actual_start', { withTimezone: true }),
+  actualEnd: timestamp('actual_end', { withTimezone: true }),
+  recurrence: text('recurrence').notNull().default('none'), // none, daily, weekdays, weekly
+  recurrenceDayOfWeek: integer('recurrence_day_of_week'),
+  blockedCategories: jsonb('blocked_categories'),
+  blockedDomains: jsonb('blocked_domains'),
+  adherenceScore: integer('adherence_score'), // 0-100
+  distractionSeconds: integer('distraction_seconds').default(0),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  userIdIdx: index('focus_blocks_user_id_idx').on(table.userId),
+}));
+
+export const aiSuggestions = pgTable('ai_suggestions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  ruleId: text('rule_id').notNull(),
+  triggerDomain: text('trigger_domain'),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  ctaText: text('cta_text'),
+  ctaAction: text('cta_action'),
+  status: text('status').notNull().default('pending'), // pending, shown, accepted, dismissed, snoozed, ignored
+  shownAt: timestamp('shown_at', { withTimezone: true }),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+  dismissedAt: timestamp('dismissed_at', { withTimezone: true }),
+  snoozedUntil: timestamp('snoozed_until', { withTimezone: true }),
+  feedbackScore: integer('feedback_score'),
+  feedbackText: text('feedback_text'),
+  postOutcomeSeconds: integer('post_outcome_seconds'), // distraction time after nudge
+  generatedAt: timestamp('generated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  userIdIdx: index('ai_suggestions_user_id_idx').on(table.userId),
+  statusIdx: index('ai_suggestions_status_idx').on(table.status),
+}));
+
+export const notificationDeliveries = pgTable('notification_deliveries', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  suggestionId: uuid('suggestion_id').references(() => aiSuggestions.id, { onDelete: 'set null' }),
+  channel: text('channel').notNull(), // browser, email, mobile
+  status: text('status').notNull(),  // delivered, failed
+  errorMessage: text('error_message'),
+  deliveredAt: timestamp('delivered_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  userIdIdx: index('notification_deliveries_user_id_idx').on(table.userId),
+}));
+
+export const aiInsights = pgTable('ai_insights', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  weekStart: timestamp('week_start', { withTimezone: true }).notNull(),
+  insightType: text('insight_type').notNull(),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  metricValue: text('metric_value'),
+  metricUnit: text('metric_unit'),
+  savedByUser: boolean('saved_by_user').notNull().default(false),
+  dismissedAt: timestamp('dismissed_at', { withTimezone: true }),
+  generatedAt: timestamp('generated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  userIdWeekIdx: index('ai_insights_user_id_week_idx').on(table.userId, table.weekStart),
+}));
+
+export const userBehaviourProfile = pgTable('user_behaviour_profile', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  persona: text('persona'), // "Productive Morning Person", "Night Owl Distractor"
+  avgDailySeconds: integer('avg_daily_seconds'),
+  topCategory: text('top_category'),
+  mostProductiveHour: integer('most_productive_hour'),
+  leastProductiveHour: integer('least_productive_hour'),
+  avgFocusScore: integer('avg_focus_score'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const wellbeingCheckins = pgTable('wellbeing_checkins', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  checkedInAt: timestamp('checked_in_at', { withTimezone: true }).notNull().defaultNow(),
+  mood: integer('mood').notNull(),   // 1-3
+  energy: integer('energy').notNull(), // 1-3
+  stress: integer('stress').notNull(), // 1-3
+  notes: text('notes'),
+  promptedBy: text('prompted_by'), // manual, pomodoro_end, daily_routine
+}, (table) => ({
+  userIdDateIdx: index('wellbeing_checkins_user_id_date_idx').on(table.userId, table.checkedInAt),
+}));
+
+export const calendarIntegrations = pgTable('calendar_integrations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  provider: text('provider').notNull(), // google, outlook
+  email: text('email').notNull(),
+  encryptedAccessToken: text('encrypted_access_token').notNull(),
+  encryptedRefreshToken: text('encrypted_refresh_token').notNull(),
+  tokenExpiresAt: timestamp('token_expires_at', { withTimezone: true }),
+  syncEnabled: boolean('sync_enabled').notNull().default(true),
+  lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const calendarEvents = pgTable('calendar_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  integrationId: uuid('integration_id').notNull().references(() => calendarIntegrations.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  providerEventId: text('provider_event_id').notNull(),
+  startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+  endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+  isBusy: boolean('is_busy').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  integrationEventIdx: uniqueIndex('calendar_events_integration_event_idx').on(table.integrationId, table.providerEventId),
+  userTimeIdx: index('calendar_events_user_time_idx').on(table.userId, table.startsAt, table.endsAt),
+}));
+
+export const sessionIntents = pgTable('session_intents', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  pomodoroSessionId: uuid('pomodoro_session_id').references(() => pomodoroSessions.id, { onDelete: 'set null' }),
+  focusBlockId: uuid('focus_block_id').references(() => focusBlocks.id, { onDelete: 'set null' }),
+  intentText: text('intent_text').notNull(),
+  targetDomain: text('target_domain'),
+  targetCategory: text('target_category'),
+  isAchieved: boolean('is_achieved'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const pageVisits = pgTable('page_visits', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  domain: text('domain').notNull(),
+  pageCategory: text('page_category').notNull(),
+  classifierConfidence: integer('classifier_confidence').notNull(),
+  timeSeconds: integer('time_seconds').notNull(),
+  visitedDate: timestamp('visited_date', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  userIdDateIdx: index('page_visits_user_id_date_idx').on(table.userId, table.visitedDate),
+}));
+
+export const sidebarStats = pgTable('sidebar_stats', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  goalStreak: integer('goal_streak').notNull().default(0),
+  activeFocusBlockId: uuid('active_focus_block_id'),
+  pendingSuggestionsCount: integer('pending_suggestions_count').notNull().default(0),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -20,16 +20,17 @@
     "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
+    "@paralleldrive/cuid2": "^2.2.2",
+    "bcryptjs": "^2.4.3",
+    "drizzle-orm": "^0.38.0",
+    "jose": "^5.9.6",
+    "lucide-react": "^0.575.0",
     "next": "^15.3.0",
+    "postgres": "^3.4.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "drizzle-orm": "^0.38.0",
-    "postgres": "^3.4.5",
-    "zod": "^3.23.8",
-    "jose": "^5.9.6",
-    "bcryptjs": "^2.4.3",
     "recharts": "^2.13.3",
-    "@paralleldrive/cuid2": "^2.2.2"
+    "zod": "^3.23.8"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.2",

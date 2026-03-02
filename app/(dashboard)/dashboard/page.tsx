@@ -1,7 +1,9 @@
 'use client'
 
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useCallback } from 'react'
 import { formatDuration } from '@/lib/utils/time'
+import { Shield, Target, X } from 'lucide-react'
+import Link from 'next/link'
 import {
   BarChart,
   Bar,
@@ -25,11 +27,10 @@ function StatCard({ label, value, subValue, trend }: StatCardProps) {
       <p className="text-xs font-medium text-gray-500">{label}</p>
       <p className="mt-1 text-2xl font-semibold text-gray-100">{value}</p>
       {subValue && (
-        <p className={`mt-1 text-xs ${
-          trend === 'up' ? 'text-green-400' :
-          trend === 'down' ? 'text-red-400' :
-          'text-gray-400'
-        }`}>
+        <p className={`mt-1 text-xs ${trend === 'up' ? 'text-green-400' :
+            trend === 'down' ? 'text-red-400' :
+              'text-gray-400'
+          }`}>
           {trend === 'up' ? '↑' : trend === 'down' ? '↓' : ''} {subValue}
         </p>
       )}
@@ -39,7 +40,7 @@ function StatCard({ label, value, subValue, trend }: StatCardProps) {
 
 function TopSitesList({ sites }: { sites: Array<{ domain: string; totalSeconds: number; totalVisits: number }> }) {
   const maxTime = Math.max(...sites.map(s => s.totalSeconds), 1)
-  
+
   return (
     <div className="space-y-3">
       {sites.slice(0, 5).map((site) => (
@@ -81,8 +82,8 @@ function HourlyChart({ data }: { data: Array<{ hour: number; totalSeconds: numbe
   return (
     <ResponsiveContainer width="100%" height={200}>
       <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-        <XAxis 
-          dataKey="hour" 
+        <XAxis
+          dataKey="hour"
           tick={{ fontSize: 10, fill: '#6b7280' }}
           tickFormatter={(v) => `${v}:00`}
           interval={3}
@@ -161,10 +162,10 @@ function getDateRange(range: string) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const yesterday = new Date(today)
   yesterday.setDate(yesterday.getDate() - 1)
-  
+
   let from: Date
   let to: Date = today
-  
+
   switch (range) {
     case '7d':
       from = new Date(today)
@@ -182,7 +183,7 @@ function getDateRange(range: string) {
       from = yesterday
       to = yesterday
   }
-  
+
   return { from: from.toISOString().split('T')[0], to: to.toISOString().split('T')[0] }
 }
 
@@ -224,6 +225,9 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
   const [summary, setSummary] = useState<SummaryData | null>(null)
   const [compare, setCompare] = useState<CompareData | null>(null)
   const [pomodoroEnabled, setPomodoroEnabled] = useState(false)
+  const [activeGoals, setActiveGoals] = useState<any[]>([])
+  const [activeFocusBlock, setActiveFocusBlock] = useState<any>(null)
+  const [pendingSuggestion, setPendingSuggestion] = useState<any>(null)
 
   useEffect(() => {
     searchParams.then(setParams)
@@ -234,20 +238,32 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
       setLoading(true)
       try {
         const { todayFrom, todayTo, yesterdayFrom, yesterdayTo } = getTodayRange()
-        
-        const [summaryRes, compareRes, settingsRes] = await Promise.all([
+
+        const [summaryRes, compareRes, settingsRes, goalsRes, suggestionsRes] = await Promise.all([
           fetch(`/api/stats/summary?from=${todayFrom}&to=${todayTo}`),
           fetch(`/api/stats/compare?from=${todayFrom}&to=${todayTo}&prevFrom=${yesterdayFrom}&prevTo=${yesterdayTo}`),
           fetch('/api/settings'),
+          fetch('/api/goals').catch(() => null),
+          fetch('/api/ai/suggestions?status=pending&limit=1').catch(() => null),
         ])
-        
+
         const summaryData = await summaryRes.json()
         const compareData = await compareRes.json()
         const settingsData = await settingsRes.json()
-        
+
         setSummary(summaryData)
         setCompare(compareData)
         setPomodoroEnabled(settingsData.pomodoro?.isEnabled || false)
+        setActiveFocusBlock(settingsData.activeFocusBlock || null)
+
+        if (goalsRes?.ok) {
+          const goalsData = await goalsRes.json()
+          setActiveGoals(goalsData.goals?.slice(0, 3) || [])
+        }
+        if (suggestionsRes?.ok) {
+          const suggestionsData = await suggestionsRes.json()
+          setPendingSuggestion(suggestionsData.suggestions?.[0] || null)
+        }
       } catch (err) {
         console.error('Failed to fetch dashboard data:', err)
       } finally {
@@ -278,6 +294,33 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
 
   return (
     <div className="space-y-6">
+      {/* Active Focus Block Banner */}
+      {activeFocusBlock && (
+        <div className="flex items-center justify-between rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-5 py-3.5">
+          <div className="flex items-center gap-3">
+            <div className="rounded-full bg-indigo-500 p-2 text-white animate-pulse">
+              <Shield className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-gray-100">
+                {activeFocusBlock.label || 'Focus Session'} — in progress
+              </p>
+              {activeFocusBlock.intentText && (
+                <p className="text-xs text-indigo-300">
+                  Working on: &ldquo;{activeFocusBlock.intentText}&rdquo;
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="text-right">
+            <p className="text-xs text-indigo-300">Ends in</p>
+            <p className="text-lg font-mono font-bold text-gray-100">
+              {Math.max(0, Math.floor((new Date(activeFocusBlock.scheduledEnd).getTime() - Date.now()) / 60000))}m
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Total Time Today"
@@ -315,6 +358,82 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
         <div className="lg:col-span-1">
           <PomodoroWidget enabled={pomodoroEnabled} />
         </div>
+
+        {/* Goals Widget */}
+        {activeGoals.length > 0 && (
+          <div className="lg:col-span-1 rounded-xl border border-gray-800 bg-gray-900/50 p-4">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Target className="h-4 w-4 text-blue-400" />
+                <h3 className="text-sm font-medium text-gray-200">Your Goals</h3>
+              </div>
+              <Link href="/goals" className="text-xs text-blue-400 hover:text-blue-300 transition-colors">
+                View all
+              </Link>
+            </div>
+            <div className="space-y-3">
+              {activeGoals.map((goal) => {
+                const pct = goal.currentSeconds && goal.targetSeconds
+                  ? Math.min(100, Math.round((goal.currentSeconds / goal.targetSeconds) * 100))
+                  : 0
+                const isLimit = goal.goalType?.includes('limit')
+                return (
+                  <div key={goal.id}>
+                    <div className="flex items-center justify-between mb-1">
+                      <p className="text-xs text-gray-300 truncate max-w-[65%]">
+                        {goal.label || goal.domain || goal.goalType}
+                      </p>
+                      <span className="text-xs text-gray-500">{pct}%</span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-gray-800 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${isLimit
+                            ? (pct > 90 ? 'bg-red-500' : 'bg-blue-500')
+                            : (pct >= 100 ? 'bg-green-500' : 'bg-blue-500')
+                          }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* AI Suggestion Card */}
+        {pendingSuggestion && (
+          <div className="lg:col-span-1 rounded-xl border border-blue-500/20 bg-blue-500/5 p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-gray-100 mb-1">{pendingSuggestion.title}</p>
+                <p className="text-xs text-gray-400 leading-relaxed">{pendingSuggestion.body}</p>
+                {pendingSuggestion.ctaText && pendingSuggestion.ctaAction && (
+                  <Link
+                    href={`/${pendingSuggestion.ctaAction.replace('view_', '').replace('_', '/')}`}
+                    className="mt-3 inline-block text-xs font-medium text-blue-400 hover:text-blue-300 transition-colors"
+                  >
+                    {pendingSuggestion.ctaText} →
+                  </Link>
+                )}
+              </div>
+              <button
+                onClick={async () => {
+                  await fetch(`/api/ai/suggestions/${pendingSuggestion.id}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'dismiss' }),
+                  })
+                  setPendingSuggestion(null)
+                }}
+                className="shrink-0 rounded-lg p-1 text-gray-500 hover:bg-gray-800 hover:text-gray-300 transition-colors"
+                title="Dismiss"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

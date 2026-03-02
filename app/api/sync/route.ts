@@ -19,7 +19,7 @@ import {
 export async function POST(request: Request) {
   const clientIp = request.headers.get('x-forwarded-for') || 'unknown';
   const rateLimitResult = syncRateLimit(clientIp);
-  
+
   if (!rateLimitResult.success) {
     return NextResponse.json(
       { error: 'Rate limit exceeded', retryAfter: rateLimitResult.resetAt },
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { deviceId, dailyActivity, intervals, settings } = parsed.data;
+  const { deviceId, dailyActivity, intervals, pageVisits, settings } = parsed.data;
 
   if (deviceId !== deviceIdHeader) {
     return NextResponse.json(
@@ -96,6 +96,7 @@ export async function POST(request: Request) {
 
   const limitedDailyActivity = dailyActivity?.slice(0, config.sync.maxDailyRows);
   const limitedIntervals = intervals?.slice(0, config.sync.maxIntervalRows);
+  const limitedPageVisits = pageVisits?.slice(0, config.sync.maxIntervalRows);
 
   if (dailyActivity && dailyActivity.length > config.sync.maxDailyRows) {
     console.warn(
@@ -111,6 +112,13 @@ export async function POST(request: Request) {
     truncated = true;
   }
 
+  if (pageVisits && pageVisits.length > config.sync.maxIntervalRows) {
+    console.warn(
+      `[sync] Truncating pageVisits from ${pageVisits.length} to ${config.sync.maxIntervalRows} rows for device ${deviceId}`
+    );
+    truncated = true;
+  }
+
   try {
     await registerDevice(
       userId,
@@ -122,6 +130,16 @@ export async function POST(request: Request) {
     if (limitedDailyActivity && limitedDailyActivity.length > 0) {
       const dailyCount = await upsertDailyActivity(userId, limitedDailyActivity);
       rowsUpserted += dailyCount;
+
+      // Step 8: evaluateGoalsRealTime()
+      if (config.features.goals) {
+        const { evaluateGoals } = await import('@/lib/ai/evaluator');
+        try {
+          await evaluateGoals(userId, new Date());
+        } catch (err) {
+          console.error('[sync] evaluateGoals failed:', err);
+        }
+      }
     }
 
     await updateTrackedSitesTotals(userId);
@@ -132,6 +150,30 @@ export async function POST(request: Request) {
 
       const uniqueDates = [...new Set(limitedIntervals.map((i: { date: Date }) => i.date))] as Date[];
       await upsertHourlyActivity(userId, uniqueDates);
+    }
+
+    // Step 10: checkFocusBlockStatus()
+    try {
+      const { focusBlocks } = await import('@/lib/db/schema');
+      const { isNull, lte, gte, and } = await import('drizzle-orm');
+      const now = new Date();
+      await db.update(focusBlocks)
+        .set({ actualStart: now })
+        .where(and(
+          eq(focusBlocks.userId, userId),
+          isNull(focusBlocks.actualStart),
+          lte(focusBlocks.scheduledStart, now),
+          gte(focusBlocks.scheduledEnd, now)
+        ));
+    } catch (err) {
+      console.error('[sync] checkFocusBlockStatus failed:', err);
+    }
+
+    // Step 11: page_visits (Phase 3)
+    if (config.features.pageLevelTracking && limitedPageVisits && limitedPageVisits.length > 0) {
+      const { insertPageVisits } = await import('@/lib/sync/upsert');
+      const pageVisitCount = await insertPageVisits(userId, limitedPageVisits);
+      rowsUpserted += pageVisitCount;
     }
 
     if (settings) {
@@ -180,10 +222,37 @@ export async function POST(request: Request) {
       rows: rowsUpserted,
     });
 
+    let suggestionGenerated = false;
+    if (config.features.aiSuggestions) {
+      try {
+        const { buildContext, evaluate } = await import('@/lib/ai/rules');
+        const { aiSuggestions } = await import('@/lib/db/schema');
+
+        const triggerDomain = (limitedDailyActivity && limitedDailyActivity.length > 0)
+          ? limitedDailyActivity[0].domain
+          : undefined;
+
+        // Step 9: triggerRuleEngine()
+        const aiCtx = await buildContext(userId, triggerDomain);
+        const suggestion = await evaluate(aiCtx);
+        if (suggestion) {
+          await db.insert(aiSuggestions).values({
+            userId,
+            ...suggestion,
+            status: 'pending'
+          });
+          suggestionGenerated = true;
+        }
+      } catch (err) {
+        console.error('[sync] AI evaluation failed:', err);
+      }
+    }
+
     return NextResponse.json({
       ok: true,
       rowsUpserted,
       truncated,
+      suggestionGenerated,
       serverTime: new Date().toISOString(),
     });
   } catch (error) {

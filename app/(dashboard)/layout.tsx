@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
+import { SuggestionNudge } from '@/components/ai/SuggestionNudge'
 const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME ?? 'Tracksy'
 
 interface User {
@@ -15,6 +16,9 @@ const navItems = [
   { label: 'Dashboard', href: '/dashboard' },
   { label: 'Analytics', href: '/analytics' },
   { label: 'Sites', href: '/sites' },
+  { label: 'Goals', href: '/goals' },
+  { label: 'Focus', href: '/focus' },
+  { label: 'AI Insights', href: '/ai' },
   { label: 'Settings', href: '/settings', expandable: true },
   { label: 'Account', href: '/account' },
 ]
@@ -25,6 +29,7 @@ const settingsSubItems = [
   { label: 'Time Limits', href: '/settings/limits' },
   { label: 'Notifications', href: '/settings/notifications' },
   { label: 'Pomodoro', href: '/settings/pomodoro' },
+  { label: 'AI Settings', href: '/settings/ai' },
 ]
 
 const dateRangeOptions = [
@@ -211,6 +216,7 @@ export default function DashboardLayout({
           {children}
         </main>
       </div>
+      <SuggestionNudge />
     </div>
   )
 }

@@ -1,23 +1,26 @@
 /**
  * Request builder helpers for API integration tests.
- * Routes accept plain `Request`, not NextRequest.
+ * Routes accept NextRequest.
  */
+
+import { NextRequest } from 'next/server';
 
 export function makeRequest(
     method: string,
     url: string,
     options: { body?: unknown; headers?: Record<string, string> } = {}
-): Request {
+): NextRequest {
     const fullUrl = `http://localhost:3000${url}`;
     const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         ...options.headers,
     };
-    return new Request(fullUrl, {
+    const req = new NextRequest(fullUrl, {
         method,
         headers,
         body: options.body != null ? JSON.stringify(options.body) : undefined,
     });
+    return req;
 }
 
 export function makeAuthRequest(
@@ -25,7 +28,7 @@ export function makeAuthRequest(
     url: string,
     token: string,
     options: { body?: unknown; headers?: Record<string, string> } = {}
-): Request {
+): NextRequest {
     return makeRequest(method, url, {
         ...options,
         headers: {

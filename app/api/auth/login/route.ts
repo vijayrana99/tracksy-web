@@ -16,6 +16,7 @@ import {
 import { eq } from 'drizzle-orm';
 
 export async function POST(request: Request) {
+  console.log('[api/auth/login] POST request received at the start of handler')
   const clientIp = request.headers.get('x-forwarded-for') || 'unknown';
   const rateLimitResult = authRateLimit(clientIp);
 
@@ -64,7 +65,10 @@ export async function POST(request: Request) {
       .where(eq(users.email, email.toLowerCase()))
       .limit(1);
 
+    console.log('[api/auth/login] User lookup result:', user ? 'Found' : 'Not Found', 'Email:', email.toLowerCase(), 'DB URL End:', config.db.url.slice(-20))
+
     if (!user || !user.passwordHash) {
+      console.log('[api/auth/login] User not found or no password hash')
       return NextResponse.json(
         { error: 'Invalid credentials' },
         { status: 401 }
@@ -72,8 +76,10 @@ export async function POST(request: Request) {
     }
 
     const isValid = await bcrypt.compare(password, user.passwordHash);
+    console.log('[api/auth/login] Password valid:', isValid)
 
     if (!isValid) {
+      console.log('[api/auth/login] Password mismatch for user:', user.email)
       return NextResponse.json(
         { error: 'Invalid credentials' },
         { status: 401 }

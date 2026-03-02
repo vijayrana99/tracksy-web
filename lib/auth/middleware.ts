@@ -6,6 +6,7 @@ export interface AuthUser {
 }
 
 export async function requireAuth(headers: Headers): Promise<AuthUser> {
+  console.log('[requireAuth] Entry. Headers count:', Array.from(headers.keys()).length)
   let authHeader = headers.get('Authorization')
   let token: string | undefined
 
@@ -19,9 +20,13 @@ export async function requireAuth(headers: Headers): Promise<AuthUser> {
   if (!token) {
     const cookieHeader = headers.get('cookie')
     if (cookieHeader) {
-      const cookies = Object.fromEntries(
-        cookieHeader.split('; ').map(c => c.split('='))
-      )
+      const cookies = cookieHeader.split(';').reduce((acc, cookie) => {
+        const [name, ...value] = cookie.trim().split('=')
+        if (name && value.length) {
+          acc[name] = value.join('=')
+        }
+        return acc
+      }, {} as Record<string, string>)
       token = cookies['access_token']
     }
   }
@@ -36,7 +41,8 @@ export async function requireAuth(headers: Headers): Promise<AuthUser> {
       userId: payload.userId,
       email: payload.email,
     }
-  } catch (error) {
+  } catch (error: any) {
+    console.error('[requireAuth] Token verification failed:', error?.message || error)
     throw new Error('Invalid or expired token')
   }
 }

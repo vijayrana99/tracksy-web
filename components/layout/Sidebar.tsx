@@ -25,6 +25,9 @@ const navItems: NavItem[] = [
   { label: 'Dashboard', href: '/dashboard' },
   { label: 'Analytics', href: '/analytics' },
   { label: 'Sites', href: '/sites' },
+  { label: 'Goals', href: '/goals' },
+  { label: 'Focus', href: '/focus' },
+  { label: 'AI Insights', href: '/ai' },
   {
     label: 'Settings',
     href: '/settings',
@@ -35,6 +38,7 @@ const navItems: NavItem[] = [
       { label: 'Time Limits', href: '/settings/limits' },
       { label: 'Notifications', href: '/settings/notifications' },
       { label: 'Pomodoro', href: '/settings/pomodoro' },
+      { label: 'AI Settings', href: '/settings/ai' },
     ],
   },
   { label: 'Account', href: '/account' },

@@ -72,6 +72,31 @@ export const config = {
     siteCategories: flag('FEATURE_SITE_CATEGORIES', true),
     pomodoroSessions: flag('FEATURE_POMODORO_SESSIONS', true),
     dataExport: flag('FEATURE_DATA_EXPORT', true),
+    goals: flag('FEATURE_GOALS', true),
+    aiSuggestions: flag('FEATURE_AI_SUGGESTIONS', true),
+    focusBlocks: flag('FEATURE_FOCUS_BLOCKS', true),
+    calendarSync: flag('FEATURE_CALENDAR_SYNC', false),
+    wellbeing: flag('FEATURE_WELLBEING', false),
+    pageLevelTracking: flag('FEATURE_PAGE_LEVEL_TRACKING', false),
+    sessionIntents: flag('FEATURE_SESSION_INTENTS', false),
+  },
+  ai: {
+    suggestionCooldownHours: num('AI_SUGGESTION_COOLDOWN_HOURS', 24),
+    maxWeeklyInsights: num('AI_MAX_WEEKLY_INSIGHTS', 5),
+    distractionThresholdMinutes: num('AI_DISTRACTION_THRESHOLD_MINUTES', 30),
+    focusThresholdMinutes: num('AI_FOCUS_THRESHOLD_MINUTES', 90),
+    maxSuggestionsPerDay: num('AI_MAX_SUGGESTIONS_PER_DAY', 5),
+    suggestionRetentionDays: num('AI_SUGGESTION_RETENTION_DAYS', 180),
+  },
+  focusBlocks: {
+    reminderMinutes: num('FOCUS_BLOCK_REMINDER_MINUTES', 10),
+  },
+  retention: {
+    notificationDeliveryDays: num('RETENTION_NOTIFICATION_DELIVERY_DAYS', 90),
+    pageVisitsDays: num('RETENTION_PAGE_VISITS_DAYS', 30),
+  },
+  calendar: {
+    encryptionKey: optional('CALENDAR_ENCRYPTION_KEY', ''),
   },
 } as const
 

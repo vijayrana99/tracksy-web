@@ -17,6 +17,7 @@ import {
 import { eq } from 'drizzle-orm';
 
 export async function POST(request: Request) {
+  console.log('[api/auth/register] POST request received at the start of handler')
   let body;
   try {
     body = await request.json();
@@ -75,6 +76,7 @@ export async function POST(request: Request) {
 
   try {
     const result = await db.transaction(async (tx) => {
+      console.log('[api/auth/register] Starting transaction. DB URL End:', config.db.url.slice(-20))
       const [user] = await tx
         .insert(users)
         .values({
@@ -93,6 +95,8 @@ export async function POST(request: Request) {
           createdAt: users.createdAt,
           updatedAt: users.updatedAt,
         });
+
+      console.log('[api/auth/register] User created:', user.id, 'Email:', user.email)
 
       await tx.insert(userPreferences).values({
         userId: user.id,

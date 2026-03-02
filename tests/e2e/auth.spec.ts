@@ -14,7 +14,7 @@ test.describe('Registration Flow', () => {
         await page.click('button[type="submit"]');
 
         // Should redirect to root (which might redirect to dashboard if logged in)
-        await expect(page).toHaveURL(/\//);
+        await expect(page).toHaveURL(/.*dashboard/, { timeout: 30000 });
     });
 
     test('E2E-REG-002: should show error if passwords do not match', async ({ page }) => {
@@ -37,7 +37,7 @@ test.describe('Login Flow', () => {
         // Note: This assumes a user exists. In a real E2E environment, 
         // we might seed the DB or register first.
         // For this demonstration, we'll try to register a user specifically for this test
-        const email = `e2e-login-${Date.now()}@example.com`;
+        const email = `e2e-login-${Math.random().toString(36).substring(7)}@example.com`;
         const password = 'Password123!';
 
         // Step 1: Register
@@ -47,9 +47,11 @@ test.describe('Login Flow', () => {
         await page.fill('#password', password);
         await page.fill('#confirmPassword', password);
         await page.click('button[type="submit"]');
-        await page.waitForURL(/\//);
 
-        // Step 2: Logout (if there's a logout button, otherwise clear cookies)
+        // Wait for successful registration redirect to dashboard
+        await expect(page).toHaveURL(/.*dashboard/, { timeout: 30000 });
+
+        // Step 2: Logout (clear cookies)
         await page.context().clearCookies();
 
         // Step 3: Login
@@ -58,7 +60,7 @@ test.describe('Login Flow', () => {
         await page.fill('#password', password);
         await page.click('button[type="submit"]');
 
-        await expect(page).toHaveURL(/\/dashboard/);
+        await expect(page).toHaveURL(/.*dashboard/, { timeout: 30000 });
     });
 
     test('E2E-LOGIN-002: should show error for invalid credentials', async ({ page }) => {
@@ -67,7 +69,8 @@ test.describe('Login Flow', () => {
         await page.fill('#password', 'WrongPassword123!');
         await page.click('button[type="submit"]');
 
-        const error = page.locator('text=Login failed|Invalid email or password');
+        // Check for common error strings including the one from our API
+        const error = page.locator('div:has-text("Invalid credentials"), div:has-text("Login failed"), div:has-text("Invalid email or password")').first();
         await expect(error).toBeVisible();
     });
 });

@@ -9,7 +9,7 @@
  * Set DATABASE_URL in .env.test.
  */
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { POST } from '@/app/api/auth/register/route';
 import { makeRequest } from '../../helpers/request';
 import { db } from '@/lib/db/client';

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { requireAuth } from '@/lib/auth/middleware';
-import { users, refreshTokens } from '@/lib/db/schema';
+import { users, refreshTokens, wellbeingCheckins } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 
@@ -48,6 +48,9 @@ export async function DELETE(request: Request) {
       );
     }
 
+    // Rule 17: Delete wellbeing data first
+    await db.delete(wellbeingCheckins).where(eq(wellbeingCheckins.userId, userId));
+
     await db
       .update(refreshTokens)
       .set({ revokedAt: new Date() })
@@ -57,6 +60,7 @@ export async function DELETE(request: Request) {
       .update(users)
       .set({ deletedAt: new Date(), updatedAt: new Date() })
       .where(eq(users.id, userId));
+
 
     return NextResponse.json({ ok: true });
   } catch (error) {

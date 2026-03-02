@@ -15,6 +15,7 @@ import {
   pomodoroSettings,
   notificationSettings,
   syncLog,
+  pageVisits,
 } from '@/lib/db/schema';
 import { cleanDomain } from '@/lib/utils/domain';
 
@@ -248,6 +249,16 @@ interface SyncSettingsInput {
     showChangelog?: boolean;
     installDate?: Date;
     timezone?: string;
+    aiSuggestionsEnabled?: boolean;
+    suggestionAggressiveness?: number;
+    maxNudgesPerDay?: number;
+    quietHoursStart?: string;
+    quietHoursEnd?: string;
+    preferredChannel?: string;
+    wellbeingEnabled?: boolean;
+    shareAnonymisedData?: boolean;
+    goalsDashboardVisible?: boolean;
+    pageLevelTrackingEnabled?: boolean;
   };
   pomodoro?: {
     isEnabled?: boolean;
@@ -393,3 +404,40 @@ export async function writeSyncLog(
     errorMessage: error ?? null,
   });
 }
+
+interface PageVisitRow {
+  domain: string;
+  pageCategory: string;
+  classifierConfidence: number;
+  timeSeconds: number;
+  visitedDate: Date;
+}
+
+export async function insertPageVisits(
+  userId: string,
+  rows: PageVisitRow[]
+): Promise<number> {
+  if (rows.length === 0) return 0;
+
+  const cleanedRows = rows.map((row) => ({
+    ...row,
+    domain: cleanDomain(row.domain),
+  }));
+
+  for (let i = 0; i < cleanedRows.length; i += BATCH_SIZE) {
+    const batch = cleanedRows.slice(i, i + BATCH_SIZE);
+    await db.insert(pageVisits).values(
+      batch.map((row) => ({
+        userId,
+        domain: row.domain,
+        pageCategory: row.pageCategory,
+        classifierConfidence: row.classifierConfidence,
+        timeSeconds: row.timeSeconds,
+        visitedDate: row.visitedDate,
+      }))
+    );
+  }
+
+  return cleanedRows.length;
+}
+

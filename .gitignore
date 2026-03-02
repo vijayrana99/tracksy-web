@@ -15,3 +15,6 @@ coverage/
 drizzle/
 next-env.d.ts
 .env.test
+package-lock.json
+playwright-report/
+test-results/

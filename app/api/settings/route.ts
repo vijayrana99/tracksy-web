@@ -9,8 +9,10 @@ import {
   timeNotifications,
   blockDeferrals,
   pomodoroSettings,
+  focusBlocks,
+  sessionIntents,
 } from '@/lib/db/schema';
-import { eq } from 'drizzle-orm';
+import { eq, and, lte, gte } from 'drizzle-orm';
 
 export async function GET(request: Request) {
   try {
@@ -65,6 +67,35 @@ export async function GET(request: Request) {
       .where(eq(pomodoroSettings.userId, userId))
       .limit(1);
 
+    const [activeFocusBlock] = await db
+      .select({
+        id: focusBlocks.id,
+        userId: focusBlocks.userId,
+        label: focusBlocks.label,
+        scheduledStart: focusBlocks.scheduledStart,
+        scheduledEnd: focusBlocks.scheduledEnd,
+        actualStart: focusBlocks.actualStart,
+        actualEnd: focusBlocks.actualEnd,
+        recurrence: focusBlocks.recurrence,
+        recurrenceDayOfWeek: focusBlocks.recurrenceDayOfWeek,
+        blockedCategories: focusBlocks.blockedCategories,
+        blockedDomains: focusBlocks.blockedDomains,
+        adherenceScore: focusBlocks.adherenceScore,
+        distractionSeconds: focusBlocks.distractionSeconds,
+        createdAt: focusBlocks.createdAt,
+        intentText: sessionIntents.intentText,
+      })
+      .from(focusBlocks)
+      .leftJoin(sessionIntents, eq(focusBlocks.id, sessionIntents.focusBlockId))
+      .where(
+        and(
+          eq(focusBlocks.userId, userId),
+          lte(focusBlocks.scheduledStart, new Date()),
+          gte(focusBlocks.scheduledEnd, new Date())
+        )
+      )
+      .limit(1);
+
     const updatedAt = new Date().toISOString();
 
     return NextResponse.json({
@@ -78,6 +109,7 @@ export async function GET(request: Request) {
         deferredUntil: d.deferredUntil,
       })),
       pomodoro: pomodoro ?? null,
+      activeFocusBlock: activeFocusBlock ?? null,
       updatedAt,
     });
   } catch (error) {

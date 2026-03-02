@@ -5,6 +5,59 @@ export const domainSchema = z.string()
   .max(253, 'Domain too long')
   .regex(/^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))*$/, 'Invalid domain format');
 
+export const CreateGoalSchema = z.object({
+  goalType: z.enum(['daily_limit', 'weekly_limit', 'daily_minimum', 'weekly_minimum', 'streak']),
+  scope: z.enum(['domain', 'category', 'total']),
+  domain: z.string().optional(),
+  category: z.enum(['work', 'social', 'news', 'entertainment', 'shopping', 'health', 'other']).optional(),
+  targetSeconds: z.number().int().positive().optional(),
+  targetDays: z.number().int().min(1).optional(),
+  label: z.string().max(100).optional(),
+  startsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+}).refine(data => {
+  if (data.scope === 'domain' && !data.domain) return false
+  if (data.scope === 'category' && !data.category) return false
+  if (data.goalType === 'streak' && !data.targetDays) return false
+  if (data.goalType !== 'streak' && !data.targetSeconds) return false
+  return true
+}, { message: 'targetSeconds required for non-streak goals; domain required for domain scope' })
+
+export const CreateFocusBlockSchema = z.object({
+  label: z.string().max(100).optional(),
+  scheduledStart: z.string().datetime(),
+  scheduledEnd: z.string().datetime(),
+  recurrence: z.enum(['none', 'daily', 'weekdays', 'weekly']).default('none'),
+  recurrenceDayOfWeek: z.number().min(0).max(6).optional(),
+  blockedCategories: z.array(z.string()).optional(),
+  blockedDomains: z.array(z.string()).optional(),
+}).refine(data => new Date(data.scheduledEnd) > new Date(data.scheduledStart), {
+  message: 'scheduledEnd must be after scheduledStart',
+})
+
+export const SuggestionOutcomeSchema = z.object({
+  outcome: z.enum(['accepted', 'dismissed', 'snoozed', 'ignored']),
+  snoozeHours: z.number().min(1).max(24).optional(),
+  feedbackScore: z.number().min(1).max(5).optional(),
+  feedbackText: z.string().max(500).optional(),
+})
+
+export const WellbeingCheckinSchema = z.object({
+  mood: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  energy: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  stress: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  notes: z.string().max(200).optional(),
+  promptedBy: z.enum(['manual', 'pomodoro_end', 'daily_routine', 'focus_block_end']).default('manual'),
+})
+
+export const CreateIntentSchema = z.object({
+  intentText: z.string().min(1, 'Intent is required').max(200),
+  pomodoroSessionId: z.string().uuid().optional(),
+  focusBlockId: z.string().uuid().optional(),
+  targetDomain: z.string().optional(),
+  targetCategory: z.enum(['work', 'social', 'news', 'entertainment', 'shopping', 'health', 'other']).optional(),
+})
+
 export const auth = {
   register: z.object({
     email: z.string().email(),
@@ -50,6 +103,18 @@ const intervalsSchema = z
       date: z.string().transform((val) => new Date(val)),
       startedAt: z.string().transform((val) => new Date(val)),
       endedAt: z.string().transform((val) => new Date(val)),
+    })
+  )
+  .optional()
+
+const pageVisitsSchema = z
+  .array(
+    z.object({
+      domain: domainSchema,
+      pageCategory: z.string(),
+      classifierConfidence: z.number().int(),
+      timeSeconds: z.number().int(),
+      visitedDate: z.string().transform((val) => new Date(val)),
     })
   )
   .optional()
@@ -120,6 +185,7 @@ export const sync = {
     deviceId: z.string(),
     dailyActivity: dailyActivitySchema,
     intervals: intervalsSchema,
+    pageVisits: pageVisitsSchema,
     settings: settingsSchema,
   }),
 
@@ -127,6 +193,7 @@ export const sync = {
     deviceId: z.string(),
     dailyActivity: dailyActivitySchema,
     intervals: intervalsSchema,
+    pageVisits: pageVisitsSchema,
     settings: settingsSchema,
     trackedSites: z
       .array(

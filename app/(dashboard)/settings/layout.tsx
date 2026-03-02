@@ -9,6 +9,7 @@ const settingsNavItems = [
   { label: 'Time Limits', href: '/settings/limits' },
   { label: 'Notifications', href: '/settings/notifications' },
   { label: 'Pomodoro', href: '/settings/pomodoro' },
+  { label: 'AI Settings', href: '/settings/ai' },
 ]
 
 export default function SettingsLayout({
@@ -26,11 +27,10 @@ export default function SettingsLayout({
             <Link
               key={item.href}
               href={item.href}
-              className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
-                pathname === item.href
+              className={`block rounded-lg px-3 py-2 text-sm transition-colors ${pathname === item.href
                   ? 'bg-gray-800 text-gray-100'
                   : 'text-gray-400 hover:bg-gray-800 hover:text-gray-100'
-              }`}
+                }`}
             >
               {item.label}
             </Link>

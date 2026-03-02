@@ -5,10 +5,12 @@ import { users } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 
 export async function GET(request: Request) {
+  console.log('[api/auth/me] GET request received')
   let authUser;
   try {
     authUser = await requireAuth(request.headers);
-  } catch (error) {
+  } catch (error: any) {
+    console.error('[api/auth/me] Auth failed:', error?.message || error)
     return NextResponse.json(
       { error: 'Unauthorized' },
       { status: 401 }
