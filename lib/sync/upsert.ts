@@ -186,6 +186,8 @@ export async function upsertHourlyActivity(
       const duration =
         (interval.endedAt.getTime() - interval.startedAt.getTime()) / 1000;
 
+      if (duration <= 0) continue;
+
       const existing = hourlyMap.get(key);
       if (existing) {
         existing.timeSeconds += duration;
