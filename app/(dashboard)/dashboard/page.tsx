@@ -12,13 +12,6 @@ import {
   Tooltip,
   ResponsiveContainer,
   Cell,
-  LineChart,
-  Line,
-  CartesianGrid,
-  AreaChart,
-  Area,
-  PieChart,
-  Pie,
 } from 'recharts'
 
 interface StatCardProps {
@@ -109,116 +102,6 @@ function HourlyChart({ data }: { data: Array<{ hour: number; totalSeconds: numbe
         </Bar>
       </BarChart>
     </ResponsiveContainer>
-  )
-}
-
-function ProductivityTrendChart({ data }: { data: Array<{ day: string; score: number }> }) {
-  return (
-    <ResponsiveContainer width="100%" height={180}>
-      <LineChart data={data} margin={{ top: 4, right: 8, left: -28, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
-        <XAxis
-          dataKey="day"
-          tick={{ fontSize: 10, fill: '#6b7280' }}
-          axisLine={false}
-          tickLine={false}
-        />
-        <YAxis
-          domain={[40, 100]}
-          tick={{ fontSize: 10, fill: '#6b7280' }}
-          axisLine={false}
-          tickLine={false}
-        />
-        <Tooltip
-          contentStyle={{
-            backgroundColor: '#111827',
-            border: '1px solid #374151',
-            borderRadius: '8px',
-            fontSize: '12px',
-          }}
-          formatter={(v: number) => [`${v}%`, 'Score']}
-        />
-        <Line
-          type="monotone"
-          dataKey="score"
-          stroke="#34d399"
-          strokeWidth={2.5}
-          dot={{ r: 4, fill: '#34d399', strokeWidth: 0 }}
-          activeDot={{ r: 6, fill: '#34d399' }}
-        />
-      </LineChart>
-    </ResponsiveContainer>
-  )
-}
-
-function WeeklyFocusChart({ data }: { data: Array<{ day: string; hours: number }> }) {
-  return (
-    <ResponsiveContainer width="100%" height={160}>
-      <AreaChart data={data} margin={{ top: 4, right: 8, left: -28, bottom: 0 }}>
-        <defs>
-          <linearGradient id="focusGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#6366f1" stopOpacity={0.4} />
-            <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
-        <XAxis
-          dataKey="day"
-          tick={{ fontSize: 10, fill: '#6b7280' }}
-          axisLine={false}
-          tickLine={false}
-        />
-        <YAxis tick={{ fontSize: 10, fill: '#6b7280' }} axisLine={false} tickLine={false} />
-        <Tooltip
-          contentStyle={{
-            backgroundColor: '#111827',
-            border: '1px solid #374151',
-            borderRadius: '8px',
-            fontSize: '12px',
-          }}
-          formatter={(v: number) => [`${v}h`, 'Focus Hours']}
-        />
-        <Area
-          type="monotone"
-          dataKey="hours"
-          stroke="#6366f1"
-          strokeWidth={2.5}
-          fill="url(#focusGrad)"
-          dot={{ r: 3, fill: '#6366f1', strokeWidth: 0 }}
-        />
-      </AreaChart>
-    </ResponsiveContainer>
-  )
-}
-
-const MOCK_CONSISTENCY = [
-  { day: 'S', active: true },
-  { day: 'M', active: true },
-  { day: 'T', active: false },
-  { day: 'W', active: true },
-  { day: 'T', active: true },
-  { day: 'F', active: true },
-  { day: 'S', active: false },
-]
-
-function WeeklyConsistencyGrid({ data }: { data?: Array<{ day: string; active: boolean }> }) {
-  const displayData = data || MOCK_CONSISTENCY
-  
-  return (
-    <div className="flex items-end gap-2">
-      {displayData.map((item, i) => (
-        <div key={i} className="flex flex-1 flex-col items-center gap-1.5">
-          <div
-            className={`w-full rounded-md transition-all ${
-              item.active
-                ? 'h-8 bg-emerald-500/80 shadow-[0_0_8px_rgba(52,211,153,0.3)]'
-                : 'h-8 bg-gray-800'
-            }`}
-          />
-          <span className="text-[10px] text-gray-600">{item.day}</span>
-        </div>
-      ))}
-    </div>
   )
 }
 
@@ -345,10 +228,6 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
   const [activeGoals, setActiveGoals] = useState<any[]>([])
   const [activeFocusBlock, setActiveFocusBlock] = useState<any>(null)
   const [pendingSuggestion, setPendingSuggestion] = useState<any>(null)
-  const [weeklyStats, setWeeklyStats] = useState<{
-    daily: Array<{ date: string; totalSeconds: number; totalVisits: number }>
-    pomodoro: any[]
-  } | null>(null)
 
   useEffect(() => {
     searchParams.then(setParams)
@@ -385,26 +264,6 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
           const suggestionsData = await suggestionsRes.json()
           setPendingSuggestion(suggestionsData.suggestions?.[0] || null)
         }
-
-        // Fetch weekly stats for trends
-        const weekAgo = new Date()
-        weekAgo.setDate(weekAgo.getDate() - 7)
-        const weekFrom = weekAgo.toISOString().split('T')[0]
-        const weekTo = new Date().toISOString().split('T')[0]
-
-        const [weeklyRes, pomodoroRes] = await Promise.all([
-          fetch(`/api/stats/summary?from=${weekFrom}&to=${weekTo}`),
-          fetch(`/api/pomodoro/sessions?from=${weekFrom}&to=${weekTo}`),
-        ])
-
-        if (weeklyRes.ok) {
-          const weeklyData = await weeklyRes.json()
-          setWeeklyStats({ daily: weeklyData.dailyTotals || [], pomodoro: [] })
-        }
-        if (pomodoroRes.ok) {
-          const pomodoroData = await pomodoroRes.json()
-          setWeeklyStats(prev => prev ? { ...prev, pomodoro: pomodoroData || [] } : null)
-        }
       } catch (err) {
         console.error('Failed to fetch dashboard data:', err)
       } finally {
@@ -421,86 +280,6 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
       totalSeconds: d.totalSeconds,
     }))
   }, [summary])
-
-  const productivityData = useMemo(() => {
-    if (!weeklyStats?.daily?.length) return null
-    
-    const dayMap: Record<string, string> = {
-      0: 'Sun', 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat'
-    }
-    
-    const days: Array<{ day: string; score: number }> = []
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date()
-      d.setDate(d.getDate() - i)
-      const dateStr = d.toISOString().split('T')[0]
-      const dayData = weeklyStats.daily.find((x: any) => x.date === dateStr)
-      
-      const seconds = dayData?.totalSeconds || 0
-      const hours = seconds / 3600
-      const score = Math.min(100, Math.round(hours * 20 + 40))
-      
-      days.push({ day: dayMap[d.getDay()], score })
-    }
-    
-    return days
-  }, [weeklyStats])
-
-  const weeklyFocusData = useMemo(() => {
-    if (!weeklyStats?.daily?.length) return null
-    
-    const dayMap: Record<string, string> = {
-      0: 'Sun', 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat'
-    }
-    
-    const days: Array<{ day: string; hours: number }> = []
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date()
-      d.setDate(d.getDate() - i)
-      const dateStr = d.toISOString().split('T')[0]
-      const dayData = weeklyStats.daily.find((x: any) => x.date === dateStr)
-      
-      days.push({ 
-        day: dayMap[d.getDay()], 
-        hours: Math.round((dayData?.totalSeconds || 0) / 3600 * 10) / 10 
-      })
-    }
-    
-    return days
-  }, [weeklyStats])
-
-  const consistencyData = useMemo(() => {
-    if (!weeklyStats?.daily?.length) return null
-    
-    const dayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
-    const days: Array<{ day: string; active: boolean }> = []
-    
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date()
-      d.setDate(d.getDate() - i)
-      const dateStr = d.toISOString().split('T')[0]
-      const dayData = weeklyStats.daily.find((x: any) => x.date === dateStr)
-      
-      days.push({ 
-        day: dayLetters[d.getDay()], 
-        active: (dayData?.totalSeconds || 0) > 0 
-      })
-    }
-    
-    return days
-  }, [weeklyStats])
-
-  const pomodoroStats = useMemo(() => {
-    if (!weeklyStats?.pomodoro?.length) return null
-    
-    const sessions = weeklyStats.pomodoro
-    const completed = sessions.filter((s: any) => s.status === 'completed').length
-    
-    return {
-      completed,
-      total: 5,
-    }
-  }, [weeklyStats])
 
   const timeChange = compare?.delta?.totalSeconds
   const timeChangePercent = compare?.delta?.totalSecondsPercent
@@ -552,10 +331,8 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
           value={String(summary?.uniqueSites || 0)}
         />
         <StatCard
-          label="Pomodoro Sessions"
-          value={pomodoroEnabled && pomodoroStats ? `${Math.min(pomodoroStats.completed, pomodoroStats.total)}/${pomodoroStats.total}` : (pomodoroEnabled ? '—' : '—')}
-          subValue={pomodoroEnabled ? (pomodoroStats ? `${pomodoroStats.completed} this week` : 'Loading...') : 'Enable in Settings'}
-          trend={pomodoroEnabled && pomodoroStats && pomodoroStats.completed >= 3 ? 'up' : 'neutral'}
+          label="Total Sessions"
+          value={String(summary?.totalVisits || 0)}
         />
         <StatCard
           label="vs Yesterday"
@@ -574,59 +351,6 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
         <div className="rounded-xl border border-gray-800 bg-gray-900/50 p-4 lg:col-span-2">
           <h3 className="mb-4 text-sm font-medium text-gray-200">Hourly Activity</h3>
           <HourlyChart data={hourlyData} />
-        </div>
-      </div>
-
-      {/* Weekly Trends Row */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Productivity Trend */}
-        <div className="rounded-xl border border-gray-800 bg-gray-900/50 p-4">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-medium text-gray-200">Productivity Trend</h3>
-            <span className="flex items-center gap-1.5 text-xs text-gray-500">
-              <span className="h-2 w-2 rounded-full bg-green-400" />
-              7-Day Avg
-            </span>
-          </div>
-          {productivityData ? (
-            <ProductivityTrendChart data={productivityData} />
-          ) : (
-            <div className="h-48 flex items-center justify-center text-gray-500 text-sm">
-              No weekly data yet
-            </div>
-          )}
-        </div>
-
-        {/* Weekly Focus */}
-        <div className="rounded-xl border border-gray-800 bg-gray-900/50 p-4">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-medium text-gray-200">Weekly Focus</h3>
-            <span className="flex items-center gap-1.5 text-xs text-gray-500">
-              <span className="h-2 w-2 rounded-full bg-indigo-400" />
-              Focus Hours
-            </span>
-          </div>
-          {weeklyFocusData ? (
-            <WeeklyFocusChart data={weeklyFocusData} />
-          ) : (
-            <div className="h-40 flex items-center justify-center text-gray-500 text-sm">
-              No weekly data yet
-            </div>
-          )}
-        </div>
-
-        {/* Weekly Consistency */}
-        <div className="rounded-xl border border-emerald-500/20 bg-gray-900/50 p-4">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-medium text-gray-200">Weekly Consistency</h3>
-          </div>
-          <WeeklyConsistencyGrid data={consistencyData || undefined} />
-          <div className="mt-3 flex items-center justify-between">
-            <span className="text-xs text-gray-500">This week</span>
-            <span className="text-xs font-semibold text-emerald-400">
-              {consistencyData ? `${consistencyData.filter(d => d.active).length} / 7` : '5 / 7'} days active
-            </span>
-          </div>
         </div>
       </div>
 
