@@ -4,23 +4,31 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { SuggestionNudge } from '@/components/ai/SuggestionNudge'
+import { useAuth } from '@/components/providers/AuthProvider'
+import {
+  LayoutDashboard,
+  BarChart2,
+  Globe,
+  Target,
+  Timer,
+  Sparkles,
+  Settings,
+  User as UserIcon,
+  ChevronRight,
+  LogOut,
+} from 'lucide-react'
+
 const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME ?? 'Tracksy'
 
-interface User {
-  email: string
-  fullName: string | null
-  avatarUrl: string | null
-}
-
 const navItems = [
-  { label: 'Dashboard', href: '/dashboard' },
-  { label: 'Analytics', href: '/analytics' },
-  { label: 'Sites', href: '/sites' },
-  { label: 'Goals', href: '/goals' },
-  { label: 'Focus', href: '/focus' },
-  { label: 'AI Insights', href: '/ai' },
-  { label: 'Settings', href: '/settings', expandable: true },
-  { label: 'Account', href: '/account' },
+  { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+  { label: 'Analytics', href: '/analytics', icon: BarChart2 },
+  { label: 'Sites', href: '/sites', icon: Globe },
+  { label: 'Goals', href: '/goals', icon: Target },
+  { label: 'Focus', href: '/focus', icon: Timer },
+  { label: 'AI Insights', href: '/ai', icon: Sparkles },
+  { label: 'Settings', href: '/settings', expandable: true, icon: Settings },
+  { label: 'Account', href: '/account', icon: UserIcon },
 ]
 
 const settingsSubItems = [
@@ -42,7 +50,6 @@ const dateRangeOptions = [
 function getPageTitle(pathname: string): string {
   const segments = pathname.split('/').filter(Boolean)
   if (segments.length === 0) return 'Dashboard'
-
   const page = segments[0]
   return page.charAt(0).toUpperCase() + page.slice(1)
 }
@@ -54,37 +61,18 @@ export default function DashboardLayout({
 }) {
   const pathname = usePathname()
   const router = useRouter()
+  const { user, loading, logout } = useAuth()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [dateRange, setDateRange] = useState('30d')
-  const [user, setUser] = useState<User | null>(null)
-  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    async function fetchUser() {
-      try {
-        const res = await fetch('/api/auth/me')
-        if (res.ok) {
-          const data = await res.json()
-          setUser(data)
-        } else {
-          router.push('/login')
-        }
-      } catch {
-        router.push('/login')
-      } finally {
-        setLoading(false)
-      }
+    if (!loading && !user) {
+      router.push('/login')
     }
-    fetchUser()
-  }, [router])
+  }, [user, loading, router])
 
   const handleLogout = async () => {
-    try {
-      await fetch('/api/auth/logout', { method: 'POST' })
-    } catch {
-      // ignore errors
-    }
-    router.push('/login')
+    await logout()
   }
 
   const pageTitle = getPageTitle(pathname)
@@ -97,27 +85,28 @@ export default function DashboardLayout({
           <span className="text-lg font-semibold text-gray-100">{APP_NAME}</span>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3">
+        <nav className="flex-1 space-y-1 p-3 overflow-y-auto">
           {navItems.map((item) => (
             <div key={item.href}>
               {item.expandable ? (
                 <>
                   <button
                     onClick={() => setSettingsOpen(!settingsOpen)}
-                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm text-gray-400 hover:bg-gray-800 hover:text-gray-100 transition-colors"
+                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm transition-colors ${pathname.startsWith(item.href)
+                      ? 'bg-gray-800 text-gray-100'
+                      : 'text-gray-400 hover:bg-gray-800 hover:text-gray-100'
+                      }`}
                   >
-                    <span>{item.label}</span>
-                    <svg
+                    <span className="flex items-center gap-3">
+                      {item.icon && <item.icon className="h-4 w-4 shrink-0" />}
+                      {item.label}
+                    </span>
+                    <ChevronRight
                       className={`h-4 w-4 transition-transform ${settingsOpen ? 'rotate-90' : ''}`}
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
+                    />
                   </button>
                   {settingsOpen && (
-                    <div className="ml-3 mt-1 space-y-1">
+                    <div className="ml-7 mt-1 space-y-1">
                       {settingsSubItems.map((subItem) => (
                         <Link
                           key={subItem.href}
@@ -136,11 +125,12 @@ export default function DashboardLayout({
               ) : (
                 <Link
                   href={item.href}
-                  className={`block rounded-lg px-3 py-2 text-sm transition-colors ${pathname === item.href || pathname.startsWith(item.href + '/')
+                  className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${pathname === item.href || pathname.startsWith(item.href + '/')
                     ? 'bg-gray-800 text-gray-100'
                     : 'text-gray-400 hover:bg-gray-800 hover:text-gray-100'
                     }`}
                 >
+                  {item.icon && <item.icon className="h-4 w-4 shrink-0" />}
                   {item.label}
                 </Link>
               )}
@@ -178,8 +168,9 @@ export default function DashboardLayout({
           ) : null}
           <button
             onClick={handleLogout}
-            className="mt-2 w-full rounded-lg px-3 py-2 text-sm text-gray-400 hover:bg-gray-800 hover:text-gray-100 transition-colors text-left"
+            className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-gray-400 hover:bg-gray-800 hover:text-gray-100 transition-colors text-left"
           >
+            <LogOut className="h-4 w-4 shrink-0" />
             Logout
           </button>
         </div>
@@ -187,7 +178,13 @@ export default function DashboardLayout({
 
       <div className="flex-1 pl-60">
         <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-gray-800 bg-gray-950/80 px-6 backdrop-blur-sm">
-          <h1 className="text-xl font-semibold text-gray-100">{pageTitle}</h1>
+          <div className="flex flex-col">
+            <h1 className="text-xl font-semibold text-gray-100">{pageTitle}</h1>
+            <div className="flex items-center gap-1.5 text-[10px] text-gray-500">
+              <div className="h-1.5 w-1.5 rounded-full bg-green-500" />
+              <span>Synced 2 min ago</span>
+            </div>
+          </div>
 
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-1 rounded-lg bg-gray-900 p-1">
@@ -203,11 +200,6 @@ export default function DashboardLayout({
                   {option.label}
                 </button>
               ))}
-            </div>
-
-            <div className="flex items-center gap-2 text-xs text-gray-500">
-              <div className="h-2 w-2 rounded-full bg-green-500" />
-              <span>Synced 2 min ago</span>
             </div>
           </div>
         </header>

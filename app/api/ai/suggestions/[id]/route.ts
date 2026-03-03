@@ -6,6 +6,28 @@ import { requireAuth } from '@/lib/auth/middleware'
 import { SuggestionOutcomeSchema } from '@/lib/validators'
 import { config } from '@/lib/config'
 
+export async function GET(
+    req: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
+    try {
+        const { userId } = await requireAuth(req.headers)
+        const { id } = await params
+
+        const [suggestion] = await db.select()
+            .from(aiSuggestions)
+            .where(and(eq(aiSuggestions.id, id), eq(aiSuggestions.userId, userId)))
+
+        if (!suggestion) {
+            return NextResponse.json({ error: 'Suggestion not found' }, { status: 404 })
+        }
+
+        return NextResponse.json(suggestion)
+    } catch (err: any) {
+        return NextResponse.json({ error: err.message }, { status: err.status || 500 })
+    }
+}
+
 export async function PATCH(
     req: NextRequest,
     { params }: { params: Promise<{ id: string }> }

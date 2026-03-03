@@ -5,7 +5,7 @@ export const domainSchema = z.string()
   .max(253, 'Domain too long')
   .regex(/^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))*$/, 'Invalid domain format');
 
-export const CreateGoalSchema = z.object({
+export const BaseCreateGoalSchema = z.object({
   goalType: z.enum(['daily_limit', 'weekly_limit', 'daily_minimum', 'weekly_minimum', 'streak']),
   scope: z.enum(['domain', 'category', 'total']),
   domain: z.string().optional(),
@@ -13,9 +13,11 @@ export const CreateGoalSchema = z.object({
   targetSeconds: z.number().int().positive().optional(),
   targetDays: z.number().int().min(1).optional(),
   label: z.string().max(100).optional(),
-  startsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-}).refine(data => {
+  startsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().transform(val => val ? new Date(val) : undefined),
+  endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().transform(val => val ? new Date(val) : undefined),
+})
+
+export const CreateGoalSchema = BaseCreateGoalSchema.refine(data => {
   if (data.scope === 'domain' && !data.domain) return false
   if (data.scope === 'category' && !data.category) return false
   if (data.goalType === 'streak' && !data.targetDays) return false
