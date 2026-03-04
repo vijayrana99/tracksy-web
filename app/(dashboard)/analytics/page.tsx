@@ -10,6 +10,7 @@ import { KpiCard } from '@/components/analytics/KpiCard'
 import { ActivityDistributionChart } from '@/components/analytics/ActivityDistributionChart'
 import { CategoryBreakdown } from '@/components/analytics/CategoryBreakdown'
 import { ActivityIntensityHeatmap } from '@/components/analytics/ActivityIntensityHeatmap'
+import { AIIntelligenceHub } from '@/components/analytics/AIIntelligenceHub'
 
 const CATEGORY_COLORS: Record<string, string> = {
   Work: '#6366f1',
@@ -96,6 +97,60 @@ export default function AnalyticsPage({ searchParams }: { searchParams: Promise<
     )
   }
 
+  const renderOverview = () => (
+    <>
+      {/* KPI Overview */}
+      <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <KpiCard
+          label="Total Time"
+          value={formatDuration(summary?.totalSeconds || 0)}
+          subValue={`Spent across ${summary?.uniqueSites || 0} sites`}
+          trend={isComparing && compare ? {
+            value: Math.abs(Math.round(compare.delta.totalSecondsPercent)),
+            positive: compare.delta.totalSeconds >= 0
+          } : undefined}
+        />
+        <KpiCard
+          label="Sites Visited"
+          value={String(summary?.uniqueSites || 0)}
+          subValue="Unique domains active"
+          trend={isComparing && compare ? {
+            value: Math.abs(Math.round(compare.delta.totalVisitsPercent)),
+            positive: compare.delta.totalVisits >= 0
+          } : undefined}
+        />
+        <KpiCard
+          label="Productive Time"
+          value={formatDuration(Math.round((summary?.totalSeconds || 0) * 0.68))}
+          subValue="68% focus efficiency score"
+          trend={isComparing ? { value: 8.1, positive: true } : undefined}
+        />
+        <KpiCard
+          label="Daily Average"
+          value={formatDuration(Math.round((summary?.totalSeconds || 0) / (range === '7d' ? 7 : range === '30d' ? 30 : 90)))}
+          subValue="Stable vs previous period"
+          percentage="~0.0%"
+        />
+      </section>
+
+      {/* Charts Row */}
+      <div className="grid grid-cols-1 gap-6">
+        <ActivityDistributionChart data={chartData} />
+      </div>
+
+      {/* Bottom visualized row */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <CategoryBreakdown
+          categories={categoryData}
+          totalSites={summary?.uniqueSites || 0}
+        />
+        <ActivityIntensityHeatmap
+          data={heatmap?.rows || []}
+        />
+      </div>
+    </>
+  )
+
   return (
     <div className="flex-1 bg-gray-950 flex flex-col">
       <AnalyticsHeader
@@ -108,56 +163,14 @@ export default function AnalyticsPage({ searchParams }: { searchParams: Promise<
 
       <TabNav activeTab={activeTab} onTabChange={setActiveTab} />
 
-      <main className="p-8 space-y-6">
-        {/* KPI Overview */}
-        <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <KpiCard
-            label="Total Time"
-            value={formatDuration(summary?.totalSeconds || 0)}
-            subValue={`Spent across ${summary?.uniqueSites || 0} sites`}
-            trend={isComparing && compare ? {
-              value: Math.abs(Math.round(compare.delta.totalSecondsPercent)),
-              positive: compare.delta.totalSeconds >= 0
-            } : undefined}
-          />
-          <KpiCard
-            label="Sites Visited"
-            value={String(summary?.uniqueSites || 0)}
-            subValue="Unique domains active"
-            trend={isComparing && compare ? {
-              value: Math.abs(Math.round(compare.delta.totalVisitsPercent)),
-              positive: compare.delta.totalVisits >= 0
-            } : undefined}
-          />
-          <KpiCard
-            label="Productive Time"
-            value={formatDuration(Math.round((summary?.totalSeconds || 0) * 0.68))}
-            subValue="68% focus efficiency score"
-            trend={isComparing ? { value: 8.1, positive: true } : undefined}
-          />
-          <KpiCard
-            label="Daily Average"
-            value={formatDuration(Math.round((summary?.totalSeconds || 0) / (range === '7d' ? 7 : range === '30d' ? 30 : 90)))}
-            subValue="Stable vs previous period"
-            percentage="~0.0%"
-          />
-        </section>
-
-        {/* Charts Row */}
-        <div className="grid grid-cols-1 gap-6">
-          <ActivityDistributionChart data={chartData} />
-        </div>
-
-        {/* Bottom visualized row */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <CategoryBreakdown
-            categories={categoryData}
-            totalSites={summary?.uniqueSites || 0}
-          />
-          <ActivityIntensityHeatmap
-            data={heatmap?.rows || []}
-          />
-        </div>
+      <main className="p-8">
+        {activeTab === 'ai' ? (
+          <AIIntelligenceHub />
+        ) : (
+          <div className="space-y-6">
+            {renderOverview()}
+          </div>
+        )}
       </main>
     </div>
   )
