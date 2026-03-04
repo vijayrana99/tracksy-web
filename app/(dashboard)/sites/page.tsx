@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, use } from 'react'
+import { useSearchParams, useRouter } from 'next/navigation'
 import { formatDuration } from '@/lib/utils/time'
 import { getDateRange, getDefaultDateRange } from '@/lib/utils/date-range'
 
@@ -20,7 +21,7 @@ interface SitesResponse {
   pages: number
 }
 
-function Pagination({ page, pages, onPageChange }: { 
+function Pagination({ page, pages, onPageChange }: {
   page: number
   pages: number
   onPageChange: (p: number) => void
@@ -51,25 +52,27 @@ function Pagination({ page, pages, onPageChange }: {
 }
 
 export default function SitesPage({ searchParams }: { searchParams: Promise<{ page?: string; q?: string; sort?: string; range?: string }> }) {
-  const [params, setParams] = useState<{ page?: string; q?: string; sort?: string; range?: string }>({})
+  const resolvedParams = use(searchParams)
+  const searchParamsHook = useSearchParams()
+  const router = useRouter()
+
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState<SitesResponse | null>(null)
-  const [searchInput, setSearchInput] = useState('')
+  const [searchInput, setSearchInput] = useState(resolvedParams.q || '')
 
-  useEffect(() => {
-    searchParams.then(setParams)
-  }, [searchParams])
+  const dateRange = searchParamsHook.get('range') || getDefaultDateRange()
+  const page = parseInt(searchParamsHook.get('page') || '1', 10)
+  const q = searchParamsHook.get('q') || ''
+  const sort = searchParamsHook.get('sort') || 'time'
 
-  const dateRange = params.range || getDefaultDateRange()
-
-  const fetchSites = useCallback(async (page: number, q?: string, sort?: string) => {
+  const fetchSites = useCallback(async () => {
     setLoading(true)
     try {
       const { from, to } = getDateRange(dateRange)
       const queryParams = new URLSearchParams({ page: String(page), from, to })
       if (q) queryParams.set('q', q)
       if (sort) queryParams.set('sort', sort)
-      
+
       const res = await fetch(`/api/stats/sites?${queryParams.toString()}`)
       const json = await res.json()
       setData(json)
@@ -78,42 +81,31 @@ export default function SitesPage({ searchParams }: { searchParams: Promise<{ pa
     } finally {
       setLoading(false)
     }
-  }, [dateRange])
+  }, [dateRange, page, q, sort])
 
   useEffect(() => {
-    const page = parseInt(params.page || '1', 10)
-    fetchSites(page, params.q, params.sort)
-  }, [params.page, params.q, params.sort, fetchSites])
+    fetchSites()
+  }, [fetchSites])
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
-    const url = new URLSearchParams()
+    const url = new URLSearchParams(searchParamsHook.toString())
     url.set('page', '1')
     if (searchInput) url.set('q', searchInput)
-    if (params.sort) url.set('sort', params.sort)
-    if (dateRange !== getDefaultDateRange()) url.set('range', dateRange)
-    window.history.pushState({}, '', `?${url.toString()}`)
-    setParams(p => ({ ...p, page: '1', q: searchInput }))
+    else url.delete('q')
+    router.push(`?${url.toString()}`)
   }
 
-  const handleSort = (sort: string) => {
-    const url = new URLSearchParams()
-    url.set('page', params.page || '1')
-    if (params.q) url.set('q', params.q)
-    url.set('sort', sort)
-    if (dateRange !== getDefaultDateRange()) url.set('range', dateRange)
-    window.history.pushState({}, '', `?${url.toString()}`)
-    setParams(p => ({ ...p, sort }))
+  const handleSort = (newSort: string) => {
+    const url = new URLSearchParams(searchParamsHook.toString())
+    url.set('sort', newSort)
+    router.push(`?${url.toString()}`)
   }
 
-  const handlePageChange = (page: number) => {
-    const url = new URLSearchParams()
-    url.set('page', String(page))
-    if (params.q) url.set('q', params.q)
-    if (params.sort) url.set('sort', params.sort)
-    if (dateRange !== getDefaultDateRange()) url.set('range', dateRange)
-    window.history.pushState({}, '', `?${url.toString()}`)
-    setParams(p => ({ ...p, page: String(page) }))
+  const handlePageChange = (newPage: number) => {
+    const url = new URLSearchParams(searchParamsHook.toString())
+    url.set('page', String(newPage))
+    router.push(`?${url.toString()}`)
   }
 
   const formatDate = (dateStr: string) => {
@@ -142,7 +134,7 @@ export default function SitesPage({ searchParams }: { searchParams: Promise<{ pa
 
         <div className="flex gap-2">
           <select
-            value={params.sort || 'time'}
+            value={sort}
             onChange={(e) => handleSort(e.target.value)}
             className="rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-gray-200 focus:border-blue-500 focus:outline-none"
           >
@@ -158,7 +150,7 @@ export default function SitesPage({ searchParams }: { searchParams: Promise<{ pa
           <div className="flex items-center justify-center h-64">
             <div className="text-gray-400">Loading...</div>
           </div>
-        ) : data?.sites.length === 0 ? (
+        ) : !data || !data.sites || data.sites.length === 0 ? (
           <div className="flex items-center justify-center h-64">
             <div className="text-gray-400">No sites found</div>
           </div>
@@ -188,8 +180,8 @@ export default function SitesPage({ searchParams }: { searchParams: Promise<{ pa
                               src={site.faviconUrl || `https://www.google.com/s2/favicons?domain=${site.domain}&sz=32`}
                               alt=""
                               className="h-5 w-5 rounded"
-                              onError={(e) => { 
-                                (e.target as HTMLImageElement).src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect fill="%23434" width="16" height="16"/></svg>' 
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect fill="%23434" width="16" height="16"/></svg>'
                               }}
                             />
                             <span className="text-sm font-medium text-gray-200">{site.domain}</span>
@@ -222,10 +214,10 @@ export default function SitesPage({ searchParams }: { searchParams: Promise<{ pa
               </table>
             </div>
             {data && data.pages > 1 && (
-              <Pagination 
-                page={data.page} 
-                pages={data.pages} 
-                onPageChange={handlePageChange} 
+              <Pagination
+                page={data.page}
+                pages={data.pages}
+                onPageChange={handlePageChange}
               />
             )}
           </>

@@ -37,6 +37,13 @@ export default function AnalyticsPage({ searchParams }: { searchParams: Promise<
   const [heatmap, setHeatmap] = useState<any>(null)
   const [compare, setCompare] = useState<any>(null)
 
+  // Sync range state with URL search params when they change externally
+  useEffect(() => {
+    if (resolvedParams.range && resolvedParams.range !== range) {
+      setRange(resolvedParams.range)
+    }
+  }, [resolvedParams.range])
+
   useEffect(() => {
     async function fetchData() {
       setLoading(true)

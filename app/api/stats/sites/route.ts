@@ -14,51 +14,115 @@ export async function GET(request: Request) {
     const limit = Math.min(200, Math.max(1, parseInt(searchParams.get('limit') || '50', 10)));
     const sort = searchParams.get('sort') || 'time';
     const q = searchParams.get('q') || '';
+    const from = searchParams.get('from');
+    const to = searchParams.get('to');
 
     const offset = (page - 1) * limit;
 
-    const whereConditions = [eq(trackedSites.userId, userId)];
-    if (q) {
-      whereConditions.push(like(trackedSites.domain, `%${q}%`));
-    }
+    let sites;
+    let total;
 
-    const totalResult = await db
-      .select({ count: sql`COUNT(*)`.as('count') })
-      .from(trackedSites)
-      .where(eq(trackedSites.userId, userId));
+    if (from && to) {
+      const fromDate = new Date(from);
+      const toDate = new Date(to);
 
-    const total = Number(totalResult[0]?.count) || 0;
+      const whereConditions = [
+        eq(dailyActivity.userId, userId),
+        gte(dailyActivity.date, fromDate),
+        lte(dailyActivity.date, toDate)
+      ];
+      if (q) {
+        whereConditions.push(like(dailyActivity.domain, `%${q}%`));
+      }
 
-    let orderBy;
-    switch (sort) {
-      case 'visits':
-        orderBy = desc(trackedSites.totalVisits);
-        break;
-      case 'name':
-        orderBy = asc(trackedSites.domain);
-        break;
-      case 'time':
-      default:
-        orderBy = desc(trackedSites.totalSeconds);
-    }
+      // Count unique domains in range
+      const totalResult = await db
+        .select({ count: sql`COUNT(DISTINCT ${dailyActivity.domain})`.as('count') })
+        .from(dailyActivity)
+        .where(and(...whereConditions));
+      total = Number(totalResult[0]?.count) || 0;
 
-    const sites = await db
-      .select()
-      .from(trackedSites)
-      .where(and(...whereConditions))
-      .orderBy(orderBy)
-      .limit(limit)
-      .offset(offset);
+      let orderBy;
+      switch (sort) {
+        case 'visits':
+          orderBy = desc(sql`SUM(${dailyActivity.visitCount})`);
+          break;
+        case 'name':
+          orderBy = asc(dailyActivity.domain);
+          break;
+        case 'time':
+        default:
+          orderBy = desc(sql`SUM(${dailyActivity.timeSeconds})`);
+      }
 
-    return NextResponse.json({
-      sites: sites.map(s => ({
+      const sitesResult = await db
+        .select({
+          domain: dailyActivity.domain,
+          totalSeconds: sql`SUM(${dailyActivity.timeSeconds})`.as('total_seconds'),
+          totalVisits: sql`SUM(${dailyActivity.visitCount})`.as('total_visits'),
+          firstSeen: sql`MIN(${dailyActivity.date})`.as('first_seen'),
+          lastSeen: sql`MAX(${dailyActivity.date})`.as('last_seen'),
+        })
+        .from(dailyActivity)
+        .where(and(...whereConditions))
+        .groupBy(dailyActivity.domain)
+        .orderBy(orderBy)
+        .limit(limit)
+        .offset(offset);
+
+      sites = sitesResult.map(s => ({
+        domain: s.domain,
+        faviconUrl: `https://www.google.com/s2/favicons?domain=${s.domain}&sz=32`,
+        totalSeconds: Number(s.totalSeconds),
+        totalVisits: Number(s.totalVisits),
+        firstSeen: (s.firstSeen as Date).toISOString(),
+        lastSeen: (s.lastSeen as Date).toISOString(),
+      }));
+    } else {
+      const whereConditions = [eq(trackedSites.userId, userId)];
+      if (q) {
+        whereConditions.push(like(trackedSites.domain, `%${q}%`));
+      }
+
+      const totalResult = await db
+        .select({ count: sql`COUNT(*)`.as('count') })
+        .from(trackedSites)
+        .where(and(...whereConditions));
+      total = Number(totalResult[0]?.count) || 0;
+
+      let orderBy;
+      switch (sort) {
+        case 'visits':
+          orderBy = desc(trackedSites.totalVisits);
+          break;
+        case 'name':
+          orderBy = asc(trackedSites.domain);
+          break;
+        case 'time':
+        default:
+          orderBy = desc(trackedSites.totalSeconds);
+      }
+
+      const sitesResult = await db
+        .select()
+        .from(trackedSites)
+        .where(and(...whereConditions))
+        .orderBy(orderBy)
+        .limit(limit)
+        .offset(offset);
+
+      sites = sitesResult.map(s => ({
         domain: s.domain,
         faviconUrl: s.faviconUrl,
         totalSeconds: s.totalSeconds,
         totalVisits: s.totalVisits,
         firstSeen: s.firstSeen.toISOString(),
         lastSeen: s.lastSeen.toISOString(),
-      })),
+      }));
+    }
+
+    return NextResponse.json({
+      sites,
       total,
       page,
       pages: Math.ceil(total / limit),
