@@ -252,7 +252,8 @@ function SiteDrawer({ site, onClose }: { site: any, onClose: () => void }) {
                         <div className="bg-gray-800/40 rounded-xl p-4 border border-gray-700/30">
                             <div className="flex items-end gap-0.5 h-10">
                                 {Array.from({ length: 24 }, (_, h) => {
-                                    const v = h >= 9 && h <= 18 ? Math.random() * 0.8 + 0.2 : h >= 19 && h <= 23 ? Math.random() * 0.4 + 0.1 : Math.random() * 0.1
+                                    const seed = (site.domain.length + h) % 10
+                                    const v = h >= 9 && h <= 18 ? 0.4 + (seed * 0.05) : h >= 19 && h <= 23 ? 0.2 + (seed * 0.03) : 0.05 + (seed * 0.01)
                                     return <div key={h} className="flex-1 rounded-sm" style={{ height: `${Math.max(v * 100, 4)}%`, background: cm.color, opacity: 0.3 + v * 0.7 }} />
                                 })}
                             </div>
