@@ -11,6 +11,7 @@ import { ActivityDistributionChart } from '@/components/analytics/ActivityDistri
 import { CategoryBreakdown } from '@/components/analytics/CategoryBreakdown'
 import { ActivityIntensityHeatmap } from '@/components/analytics/ActivityIntensityHeatmap'
 import { AIIntelligenceHub } from '@/components/analytics/AIIntelligenceHub'
+import { SitesTab } from '@/components/analytics/SitesTab'
 
 const CATEGORY_COLORS: Record<string, string> = {
   Work: '#6366f1',
@@ -166,6 +167,8 @@ export default function AnalyticsPage({ searchParams }: { searchParams: Promise<
       <main className="p-8">
         {activeTab === 'ai' ? (
           <AIIntelligenceHub />
+        ) : activeTab === 'sites' ? (
+          <SitesTab summary={summary} heatmap={heatmap} />
         ) : (
           <div className="space-y-6">
             {renderOverview()}
