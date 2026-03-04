@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { formatDuration } from '@/lib/utils/time'
+import { getDateRange, getDefaultDateRange } from '@/lib/utils/date-range'
 
 interface Site {
   domain: string
@@ -49,8 +50,8 @@ function Pagination({ page, pages, onPageChange }: {
   )
 }
 
-export default function SitesPage({ searchParams }: { searchParams: Promise<{ page?: string; q?: string; sort?: string }> }) {
-  const [params, setParams] = useState<{ page?: string; q?: string; sort?: string }>({})
+export default function SitesPage({ searchParams }: { searchParams: Promise<{ page?: string; q?: string; sort?: string; range?: string }> }) {
+  const [params, setParams] = useState<{ page?: string; q?: string; sort?: string; range?: string }>({})
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState<SitesResponse | null>(null)
   const [searchInput, setSearchInput] = useState('')
@@ -59,10 +60,13 @@ export default function SitesPage({ searchParams }: { searchParams: Promise<{ pa
     searchParams.then(setParams)
   }, [searchParams])
 
+  const dateRange = params.range || getDefaultDateRange()
+
   const fetchSites = useCallback(async (page: number, q?: string, sort?: string) => {
     setLoading(true)
     try {
-      const queryParams = new URLSearchParams({ page: String(page) })
+      const { from, to } = getDateRange(dateRange)
+      const queryParams = new URLSearchParams({ page: String(page), from, to })
       if (q) queryParams.set('q', q)
       if (sort) queryParams.set('sort', sort)
       
@@ -74,7 +78,7 @@ export default function SitesPage({ searchParams }: { searchParams: Promise<{ pa
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [dateRange])
 
   useEffect(() => {
     const page = parseInt(params.page || '1', 10)
@@ -87,6 +91,7 @@ export default function SitesPage({ searchParams }: { searchParams: Promise<{ pa
     url.set('page', '1')
     if (searchInput) url.set('q', searchInput)
     if (params.sort) url.set('sort', params.sort)
+    if (dateRange !== getDefaultDateRange()) url.set('range', dateRange)
     window.history.pushState({}, '', `?${url.toString()}`)
     setParams(p => ({ ...p, page: '1', q: searchInput }))
   }
@@ -96,6 +101,7 @@ export default function SitesPage({ searchParams }: { searchParams: Promise<{ pa
     url.set('page', params.page || '1')
     if (params.q) url.set('q', params.q)
     url.set('sort', sort)
+    if (dateRange !== getDefaultDateRange()) url.set('range', dateRange)
     window.history.pushState({}, '', `?${url.toString()}`)
     setParams(p => ({ ...p, sort }))
   }
@@ -105,6 +111,7 @@ export default function SitesPage({ searchParams }: { searchParams: Promise<{ pa
     url.set('page', String(page))
     if (params.q) url.set('q', params.q)
     if (params.sort) url.set('sort', params.sort)
+    if (dateRange !== getDefaultDateRange()) url.set('range', dateRange)
     window.history.pushState({}, '', `?${url.toString()}`)
     setParams(p => ({ ...p, page: String(page) }))
   }

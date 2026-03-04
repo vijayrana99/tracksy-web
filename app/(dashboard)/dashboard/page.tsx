@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { formatDuration } from '@/lib/utils/time'
 import { getCategoryForDomain } from '@/lib/utils/categories'
+import { getDateRange, getDefaultDateRange } from '@/lib/utils/date-range'
 import {
   Shield, Target, X, TrendingUp, TrendingDown, MoreHorizontal, RefreshCw,
   Lightbulb, Droplets, Brain, Zap, Calendar, CheckCircle2, Play, RotateCcw, Pause,
@@ -458,19 +459,6 @@ interface CompareData {
 
 // ─── Helpers ────────────────────────────────────────────────────────────────────
 
-function getTodayRange() {
-  const now = new Date()
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const yesterday = new Date(today)
-  yesterday.setDate(yesterday.getDate() - 1)
-  return {
-    todayFrom: today.toISOString().split('T')[0],
-    todayTo: today.toISOString().split('T')[0],
-    yesterdayFrom: yesterday.toISOString().split('T')[0],
-    yesterdayTo: yesterday.toISOString().split('T')[0],
-  }
-}
-
 // ─── Page ────────────────────────────────────────────────────────────────────────
 
 export default function DashboardPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
@@ -487,14 +475,16 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
     searchParams.then(setParams)
   }, [searchParams])
 
+  const dateRange = params.range || getDefaultDateRange()
+
   useEffect(() => {
     async function fetchData() {
       setLoading(true)
       try {
-        const { todayFrom, todayTo, yesterdayFrom, yesterdayTo } = getTodayRange()
+        const { from, to, prevFrom, prevTo } = getDateRange(dateRange)
         const [summaryRes, compareRes, settingsRes, goalsRes, suggestionsRes] = await Promise.all([
-          fetch(`/api/stats/summary?from=${todayFrom}&to=${todayTo}`),
-          fetch(`/api/stats/compare?from=${todayFrom}&to=${todayTo}&prevFrom=${yesterdayFrom}&prevTo=${yesterdayTo}`),
+          fetch(`/api/stats/summary?from=${from}&to=${to}`),
+          fetch(`/api/stats/compare?from=${from}&to=${to}&prevFrom=${prevFrom}&prevTo=${prevTo}`),
           fetch('/api/settings'),
           fetch('/api/goals').catch(() => null),
           fetch('/api/ai/suggestions?status=pending&limit=1').catch(() => null),
@@ -521,7 +511,7 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
       }
     }
     fetchData()
-  }, [])
+  }, [dateRange])
 
   const hourlyData = useMemo(() => {
     if (!summary?.dailyTotals) return []

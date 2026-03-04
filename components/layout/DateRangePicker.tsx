@@ -13,9 +13,10 @@ interface DateRangePickerProps {
 }
 
 const ranges: DateRange[] = [
+  { value: '1d', label: 'Today' },
   { value: '7d', label: 'Last 7d' },
+  { value: '15d', label: 'Last 15d' },
   { value: '30d', label: 'Last 30d' },
-  { value: '90d', label: 'Last 90d' },
   { value: 'custom', label: 'Custom' },
 ]
 
@@ -35,7 +36,8 @@ export function DateRangePicker({ value, onChange }: DateRangePickerProps) {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const selectedLabel = ranges.find(r => r.value === value)?.label || value
+  const selectedLabel = ranges.find(r => r.value === value)?.label 
+    || (value.startsWith('custom') ? 'Custom' : value)
 
   const handleCustomApply = () => {
     if (customFrom && customTo) {

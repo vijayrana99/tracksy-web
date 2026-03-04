@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo, use } from 'react'
 import { formatDuration } from '@/lib/utils/time'
 import { getCategoryForDomain } from '@/lib/utils/categories'
+import { getDateRange, getDefaultDateRange } from '@/lib/utils/date-range'
 import { AnalyticsHeader } from '@/components/analytics/AnalyticsHeader'
 import { TabNav } from '@/components/analytics/TabNav'
 import { KpiCard } from '@/components/analytics/KpiCard'
@@ -21,60 +22,9 @@ const CATEGORY_COLORS: Record<string, string> = {
   Other: '#6b7280',
 }
 
-function getDateRange(range: string) {
-  const now = new Date()
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-
-  let from: Date
-  let to: Date = today
-  let prevFrom: Date
-  let prevTo: Date
-
-  switch (range) {
-    case '7d':
-      from = new Date(today)
-      from.setDate(from.getDate() - 7)
-      prevFrom = new Date(from)
-      prevFrom.setDate(prevFrom.getDate() - 7)
-      prevTo = new Date(from)
-      prevTo.setDate(prevTo.getDate() - 1)
-      break
-    case '30d':
-      from = new Date(today)
-      from.setDate(from.getDate() - 30)
-      prevFrom = new Date(from)
-      prevFrom.setDate(prevFrom.getDate() - 30)
-      prevTo = new Date(from)
-      prevTo.setDate(prevTo.getDate() - 1)
-      break
-    case '90d':
-      from = new Date(today)
-      from.setDate(from.getDate() - 90)
-      prevFrom = new Date(from)
-      prevFrom.setDate(prevFrom.getDate() - 90)
-      prevTo = new Date(from)
-      prevTo.setDate(prevTo.getDate() - 1)
-      break
-    default:
-      from = new Date(today)
-      from.setDate(from.getDate() - 7)
-      prevFrom = new Date(from)
-      prevFrom.setDate(prevFrom.getDate() - 7)
-      prevTo = new Date(from)
-      prevTo.setDate(prevTo.getDate() - 1)
-  }
-
-  return {
-    from: from.toISOString().split('T')[0],
-    to: to.toISOString().split('T')[0],
-    prevFrom: prevFrom.toISOString().split('T')[0],
-    prevTo: prevTo.toISOString().split('T')[0],
-  }
-}
-
 export default function AnalyticsPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   const resolvedParams = use(searchParams)
-  const [range, setRange] = useState(resolvedParams.range || '7d')
+  const [range, setRange] = useState(resolvedParams.range || getDefaultDateRange())
   const [activeTab, setActiveTab] = useState('overview')
   const [isComparing, setIsComparing] = useState(true)
   const [loading, setLoading] = useState(true)

@@ -4,20 +4,29 @@ import { useState, useEffect } from 'react'
 import { Sparkles, Brain, History, ExternalLink, Bookmark, Clock, Activity } from 'lucide-react'
 import WellbeingChart from '@/components/wellbeing/WellbeingChart'
 import CheckinWidget from '@/components/wellbeing/CheckinWidget'
+import { getDateRange, getDefaultDateRange } from '@/lib/utils/date-range'
 
-export default function AIInsightsPage() {
+export default function AIInsightsPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
+    const [params, setParams] = useState<{ range?: string }>({})
     const [insights, setInsights] = useState<any[]>([])
     const [suggestions, setSuggestions] = useState<any[]>([])
     const [checkins, setCheckins] = useState<any[]>([])
     const [loading, setLoading] = useState(true)
 
     useEffect(() => {
+        searchParams.then(setParams)
+    }, [searchParams])
+
+    const dateRange = params.range || getDefaultDateRange()
+
+    useEffect(() => {
         async function fetchData() {
             try {
+                const { from, to } = getDateRange(dateRange)
                 const [insightsRes, suggestionsRes, checkinsRes] = await Promise.all([
                     fetch('/api/ai/insights'),
                     fetch('/api/ai/suggestions'),
-                    fetch('/api/wellbeing/checkins')
+                    fetch(`/api/wellbeing/checkins?from=${from}&to=${to}`)
                 ])
                 if (insightsRes.ok && suggestionsRes.ok && checkinsRes.ok) {
                     const insightsData = await insightsRes.json()
@@ -34,11 +43,11 @@ export default function AIInsightsPage() {
             }
         }
         fetchData()
-    }, [])
+    }, [dateRange])
 
     const handleCheckinSuccess = () => {
-        // Refresh checkins
-        fetch('/api/wellbeing/checkins')
+        const { from, to } = getDateRange(dateRange)
+        fetch(`/api/wellbeing/checkins?from=${from}&to=${to}`)
             .then(res => res.json())
             .then(data => setCheckins(data.checkins))
     }

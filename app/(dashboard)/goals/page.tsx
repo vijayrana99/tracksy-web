@@ -3,19 +3,28 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Plus, Target, Award, ArrowUpRight, Trash2, Pencil } from 'lucide-react'
 import { GoalForm } from '@/components/goals/GoalForm'
+import { getDateRange, getDefaultDateRange } from '@/lib/utils/date-range'
 
-export default function GoalsPage() {
+export default function GoalsPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
+    const [params, setParams] = useState<{ range?: string }>({})
     const [goals, setGoals] = useState<any[]>([])
     const [progress, setProgress] = useState<any[]>([])
     const [loading, setLoading] = useState(true)
     const [formOpen, setFormOpen] = useState(false)
     const [editGoal, setEditGoal] = useState<any | null>(null)
 
+    useEffect(() => {
+        searchParams.then(setParams)
+    }, [searchParams])
+
+    const dateRange = params.range || getDefaultDateRange()
+
     const fetchData = useCallback(async () => {
         try {
+            const { from, to } = getDateRange(dateRange)
             const [goalsRes, progressRes] = await Promise.all([
                 fetch('/api/goals'),
-                fetch('/api/goals/progress')
+                fetch(`/api/goals/progress?from=${from}&to=${to}`)
             ])
             if (goalsRes.ok && progressRes.ok) {
                 const goalsData = await goalsRes.json()
@@ -28,7 +37,7 @@ export default function GoalsPage() {
         } finally {
             setLoading(false)
         }
-    }, [])
+    }, [dateRange])
 
     useEffect(() => { fetchData() }, [fetchData])
 

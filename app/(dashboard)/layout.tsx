@@ -1,10 +1,11 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { SuggestionNudge } from '@/components/ai/SuggestionNudge'
 import { useAuth } from '@/components/providers/AuthProvider'
+import { DateRangePicker } from '@/components/layout/DateRangePicker'
 import {
   LayoutDashboard,
   BarChart2,
@@ -17,6 +18,12 @@ import {
   ChevronRight,
   LogOut,
 } from 'lucide-react'
+import { 
+  saveDateRangeToStorage, 
+  loadDateRangeFromStorage, 
+  getDefaultDateRange,
+  buildDateRangeUrl 
+} from '@/lib/utils/date-range'
 
 const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME ?? 'Tracksy'
 
@@ -40,13 +47,6 @@ const settingsSubItems = [
   { label: 'AI Settings', href: '/settings/ai' },
 ]
 
-const dateRangeOptions = [
-  { label: 'Last 7d', value: '7d' },
-  { label: 'Last 30d', value: '30d' },
-  { label: 'Last 90d', value: '90d' },
-  { label: 'Custom', value: 'custom' },
-]
-
 function getPageTitle(pathname: string): string {
   const segments = pathname.split('/').filter(Boolean)
   if (segments.length === 0) return 'Dashboard'
@@ -61,15 +61,41 @@ export default function DashboardLayout({
 }) {
   const pathname = usePathname()
   const router = useRouter()
+  const searchParams = useSearchParams()
   const { user, loading, logout } = useAuth()
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [dateRange, setDateRange] = useState('30d')
+  const [dateRange, setDateRange] = useState(getDefaultDateRange())
+  const [isInitialized, setIsInitialized] = useState(false)
 
   useEffect(() => {
     if (!loading && !user) {
       router.push('/login')
     }
   }, [user, loading, router])
+
+  useEffect(() => {
+    if (isInitialized) return
+    
+    const urlRange = searchParams.get('range')
+    if (urlRange) {
+      setDateRange(urlRange)
+      saveDateRangeToStorage(urlRange)
+    } else {
+      const stored = loadDateRangeFromStorage()
+      if (stored) {
+        setDateRange(stored)
+      }
+    }
+    setIsInitialized(true)
+  }, [searchParams, isInitialized])
+
+  const handleDateRangeChange = useCallback((newRange: string) => {
+    setDateRange(newRange)
+    saveDateRangeToStorage(newRange)
+    
+    const url = buildDateRangeUrl(newRange)
+    router.push(url, { scroll: false })
+  }, [router])
 
   const handleLogout = async () => {
     await logout()
@@ -187,20 +213,7 @@ export default function DashboardLayout({
           </div>
 
           <div className="flex items-center gap-4">
-            <div className="flex items-center gap-1 rounded-lg bg-gray-900 p-1">
-              {dateRangeOptions.map((option) => (
-                <button
-                  key={option.value}
-                  onClick={() => setDateRange(option.value)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${dateRange === option.value
-                    ? 'bg-gray-800 text-gray-100'
-                    : 'text-gray-400 hover:text-gray-200'
-                    }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+            <DateRangePicker value={dateRange} onChange={handleDateRangeChange} />
           </div>
         </header>
 

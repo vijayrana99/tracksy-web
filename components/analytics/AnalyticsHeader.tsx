@@ -32,9 +32,10 @@ export function AnalyticsHeader({
                         onChange={(e) => onRangeChange(e.target.value)}
                         className="bg-transparent border-none focus:ring-0 text-sm py-0 cursor-pointer text-gray-200"
                     >
+                        <option value="1d">Today</option>
                         <option value="7d">Last 7 Days</option>
+                        <option value="15d">Last 15 Days</option>
                         <option value="30d">Last 30 Days</option>
-                        <option value="90d">Last 90 Days</option>
                         <option value="custom">Custom Range</option>
                     </select>
                 </div>
