@@ -13,6 +13,7 @@ import { ActivityIntensityHeatmap } from '@/components/analytics/ActivityIntensi
 import { AIIntelligenceHub } from '@/components/analytics/AIIntelligenceHub'
 import { SitesTab } from '@/components/analytics/SitesTab'
 import { FocusTab } from '@/components/analytics/FocusTab'
+import { GoalsTab } from '@/components/analytics/GoalsTab'
 
 const CATEGORY_COLORS: Record<string, string> = {
   Work: '#6366f1',
@@ -172,6 +173,8 @@ export default function AnalyticsPage({ searchParams }: { searchParams: Promise<
           <SitesTab summary={summary} heatmap={heatmap} />
         ) : activeTab === 'focus' ? (
           <FocusTab summary={summary} />
+        ) : activeTab === 'goals' ? (
+          <GoalsTab />
         ) : (
           <div className="space-y-6">
             {renderOverview()}
