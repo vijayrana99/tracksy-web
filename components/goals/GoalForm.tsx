@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { X } from 'lucide-react'
 
 interface GoalFormProps {
@@ -49,6 +49,23 @@ export function GoalForm({ isOpen, onClose, onSuccess, editGoal }: GoalFormProps
     const [endsOn, setEndsOn] = useState(editGoal?.endsOn ?? '')
     const [error, setError] = useState('')
     const [submitting, setSubmitting] = useState(false)
+
+    // Update form state when editGoal changes
+    useEffect(() => {
+        if (isOpen) {
+            setGoalType(editGoal?.goalType ?? 'daily_limit')
+            setScope(editGoal?.scope ?? 'domain')
+            setDomain(editGoal?.domain ?? '')
+            setCategory(editGoal?.category ?? '')
+            setLabel(editGoal?.label ?? '')
+            setTargetHours(editGoal?.targetSeconds ? String(Math.floor(editGoal.targetSeconds / 3600)) : '')
+            setTargetMinutes(editGoal?.targetSeconds ? String(Math.floor((editGoal.targetSeconds % 3600) / 60)) : '')
+            setTargetDays(editGoal?.targetDays ? String(editGoal.targetDays) : '')
+            setStartsOn(editGoal?.startsOn ?? '')
+            setEndsOn(editGoal?.endsOn ?? '')
+            setError('')
+        }
+    }, [editGoal, isOpen])
 
     if (!isOpen) return null
 

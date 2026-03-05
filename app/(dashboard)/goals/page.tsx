@@ -200,6 +200,7 @@ export default function GoalsPage({ searchParams }: { searchParams: Promise<{ ra
             </div>
 
             <GoalForm
+                key={formOpen ? `edit-${editGoal?.id || 'new'}` : 'closed'}
                 isOpen={formOpen}
                 onClose={() => setFormOpen(false)}
                 onSuccess={fetchData}
