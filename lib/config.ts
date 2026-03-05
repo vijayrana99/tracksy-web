@@ -39,7 +39,7 @@ export const config = {
   },
   auth: {
     jwtSecret: required('JWT_SECRET'),
-    accessExpires: optional('JWT_ACCESS_EXPIRES', '15m'),
+    accessExpires: optional('JWT_ACCESS_EXPIRES', '720m'),
     refreshExpires: optional('JWT_REFRESH_EXPIRES', '90d'),
   },
   google: {

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { X } from 'lucide-react'
+import { DatePickerInput } from '@/components/ui/DatePicker'
 
 interface GoalFormProps {
     isOpen: boolean
@@ -35,6 +36,17 @@ const SCOPES = [
     { value: 'total', label: 'Total Time' },
 ]
 
+// Helper to format date to YYYY-MM-DD
+function formatDateToYYYYMMDD(dateStr: string | null | undefined): string {
+    if (!dateStr) return ''
+    const date = new Date(dateStr)
+    if (isNaN(date.getTime())) return ''
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
+}
+
 export function GoalForm({ isOpen, onClose, onSuccess, editGoal }: GoalFormProps) {
     const isEdit = !!editGoal
     const [goalType, setGoalType] = useState(editGoal?.goalType ?? 'daily_limit')
@@ -61,8 +73,8 @@ export function GoalForm({ isOpen, onClose, onSuccess, editGoal }: GoalFormProps
             setTargetHours(editGoal?.targetSeconds ? String(Math.floor(editGoal.targetSeconds / 3600)) : '')
             setTargetMinutes(editGoal?.targetSeconds ? String(Math.floor((editGoal.targetSeconds % 3600) / 60)) : '')
             setTargetDays(editGoal?.targetDays ? String(editGoal.targetDays) : '')
-            setStartsOn(editGoal?.startsOn ?? '')
-            setEndsOn(editGoal?.endsOn ?? '')
+            setStartsOn(formatDateToYYYYMMDD(editGoal?.startsOn))
+            setEndsOn(formatDateToYYYYMMDD(editGoal?.endsOn))
             setError('')
         }
     }, [editGoal, isOpen])
@@ -109,8 +121,10 @@ export function GoalForm({ isOpen, onClose, onSuccess, editGoal }: GoalFormProps
                 endsOn: endsOn || undefined,
             }
 
+            console.log('[GoalForm] Sending payload:', JSON.stringify(body, null, 2))
+
             const url = isEdit ? `/api/goals/${editGoal!.id}` : '/api/goals'
-            const method = isEdit ? 'PUT' : 'POST'
+            const method = isEdit ? 'PATCH' : 'POST'
 
             const res = await fetch(url, {
                 method,
@@ -272,20 +286,20 @@ export function GoalForm({ isOpen, onClose, onSuccess, editGoal }: GoalFormProps
                     <div className="grid grid-cols-2 gap-3">
                         <div>
                             <label className="mb-1 block text-sm font-medium text-gray-300">Starts On <span className="text-gray-500">(optional)</span></label>
-                            <input
-                                type="date"
-                                className="w-full rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-gray-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            <DatePickerInput
                                 value={startsOn}
-                                onChange={(e) => setStartsOn(e.target.value)}
+                                onChange={setStartsOn}
+                                placeholder="Select start date"
+                                maxDate={endsOn ? new Date(endsOn) : undefined}
                             />
                         </div>
                         <div>
                             <label className="mb-1 block text-sm font-medium text-gray-300">Ends On <span className="text-gray-500">(optional)</span></label>
-                            <input
-                                type="date"
-                                className="w-full rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-gray-100 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            <DatePickerInput
                                 value={endsOn}
-                                onChange={(e) => setEndsOn(e.target.value)}
+                                onChange={setEndsOn}
+                                placeholder="Select end date"
+                                minDate={startsOn ? new Date(startsOn) : undefined}
                             />
                         </div>
                     </div>

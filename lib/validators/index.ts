@@ -9,7 +9,7 @@ export const BaseCreateGoalSchema = z.object({
   goalType: z.enum(['daily_limit', 'weekly_limit', 'daily_minimum', 'weekly_minimum', 'streak']),
   scope: z.enum(['domain', 'category', 'total']),
   domain: z.string().optional(),
-  category: z.enum(['work', 'social', 'news', 'entertainment', 'shopping', 'health', 'other']).optional(),
+  category: z.enum(['work', 'social', 'news', 'entertainment', 'shopping', 'education', 'other']).optional(),
   targetSeconds: z.number().int().positive().optional(),
   targetDays: z.number().int().min(1).optional(),
   label: z.string().max(100).optional(),

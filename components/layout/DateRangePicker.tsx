@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
+import { DatePickerInput } from '@/components/ui/DatePicker'
 
 interface DateRange {
   value: string
@@ -36,7 +37,7 @@ export function DateRangePicker({ value, onChange }: DateRangePickerProps) {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const selectedLabel = ranges.find(r => r.value === value)?.label 
+  const selectedLabel = ranges.find(r => r.value === value)?.label
     || (value.startsWith('custom') ? 'Custom' : value)
 
   const handleCustomApply = () => {
@@ -59,11 +60,10 @@ export function DateRangePicker({ value, onChange }: DateRangePickerProps) {
                 onChange(range.value)
               }
             }}
-            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-              value === range.value || (value.startsWith('custom') && range.value === 'custom')
-                ? 'bg-gray-800 text-gray-100'
-                : 'text-gray-400 hover:text-gray-200'
-            }`}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${value === range.value || (value.startsWith('custom') && range.value === 'custom')
+              ? 'bg-gray-800 text-gray-100'
+              : 'text-gray-400 hover:text-gray-200'
+              }`}
           >
             {range.label}
           </button>
@@ -71,25 +71,25 @@ export function DateRangePicker({ value, onChange }: DateRangePickerProps) {
       </div>
 
       {isOpen && (
-        <div className="absolute right-0 top-full mt-2 w-64 p-4 bg-gray-900 border border-gray-800 rounded-xl shadow-xl z-50">
+        <div className="absolute right-0 top-full mt-2 w-72 p-4 bg-gray-900 border border-gray-800 rounded-xl shadow-xl z-50">
           <h3 className="text-sm font-medium text-gray-200 mb-3">Custom Date Range</h3>
           <div className="space-y-3">
             <div>
               <label className="block text-xs text-gray-400 mb-1">From</label>
-              <input
-                type="date"
+              <DatePickerInput
                 value={customFrom}
-                onChange={(e) => setCustomFrom(e.target.value)}
-                className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-sm text-gray-100"
+                onChange={setCustomFrom}
+                placeholder="Select start date"
+                maxDate={customTo ? new Date(customTo) : undefined}
               />
             </div>
             <div>
               <label className="block text-xs text-gray-400 mb-1">To</label>
-              <input
-                type="date"
+              <DatePickerInput
                 value={customTo}
-                onChange={(e) => setCustomTo(e.target.value)}
-                className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-sm text-gray-100"
+                onChange={setCustomTo}
+                placeholder="Select end date"
+                minDate={customFrom ? new Date(customFrom) : undefined}
               />
             </div>
             <div className="flex gap-2 pt-2">

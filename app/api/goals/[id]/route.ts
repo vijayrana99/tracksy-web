@@ -41,7 +41,9 @@ export async function PATCH(
 
         const { id } = await params
         const body = await req.json()
+        console.log('[API Goals PATCH] Received body:', JSON.stringify(body, null, 2))
         const parsed = BaseCreateGoalSchema.partial().parse(body)
+        console.log('[API Goals PATCH] Parsed result:', JSON.stringify(parsed, null, 2))
 
         // Ensure the goal belongs to the user
         const [existing] = await db.select()
@@ -61,7 +63,9 @@ export async function PATCH(
 
         return NextResponse.json({ ok: true })
     } catch (err: any) {
+        console.error('[API Goals PATCH] Error:', err)
         if (err.name === 'ZodError') {
+            console.error('[API Goals PATCH] Zod errors:', JSON.stringify(err.errors, null, 2))
             return NextResponse.json({ error: 'Validation failed', details: err.errors }, { status: 400 })
         }
         return NextResponse.json({ error: err.message }, { status: err.status || 500 })
