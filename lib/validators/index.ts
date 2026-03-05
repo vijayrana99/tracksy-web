@@ -25,15 +25,30 @@ export const CreateGoalSchema = BaseCreateGoalSchema.refine(data => {
   return true
 }, { message: 'targetSeconds required for non-streak goals; domain required for domain scope' })
 
-export const CreateFocusBlockSchema = z.object({
+export const BaseFocusBlockSchema = z.object({
   label: z.string().max(100).optional(),
   scheduledStart: z.string().datetime(),
   scheduledEnd: z.string().datetime(),
+  actualStart: z.string().datetime().optional(),
+  actualEnd: z.string().datetime().optional(),
   recurrence: z.enum(['none', 'daily', 'weekdays', 'weekly']).default('none'),
   recurrenceDayOfWeek: z.number().min(0).max(6).optional(),
   blockedCategories: z.array(z.string()).optional(),
   blockedDomains: z.array(z.string()).optional(),
-}).refine(data => new Date(data.scheduledEnd) > new Date(data.scheduledStart), {
+  enabled: z.boolean().default(true),
+})
+
+export const CreateFocusBlockSchema = BaseFocusBlockSchema.refine((data: z.infer<typeof BaseFocusBlockSchema>) => new Date(data.scheduledEnd) > new Date(data.scheduledStart), {
+  message: 'scheduledEnd must be after scheduledStart',
+})
+
+const PartialFocusBlockSchema = BaseFocusBlockSchema.partial()
+export const UpdateFocusBlockSchema = PartialFocusBlockSchema.refine((data: z.infer<typeof PartialFocusBlockSchema>) => {
+  if (data.scheduledStart && data.scheduledEnd) {
+    return new Date(data.scheduledEnd) > new Date(data.scheduledStart)
+  }
+  return true
+}, {
   message: 'scheduledEnd must be after scheduledStart',
 })
 

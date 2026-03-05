@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { requireAuth } from '@/lib/auth/middleware';
-import { trackedSites } from '@/lib/db/schema';
-import { eq, and, desc, asc, like, sql } from 'drizzle-orm';
+import { trackedSites, dailyActivity } from '@/lib/db/schema';
+import { eq, and, desc, asc, like, sql, gte, lte } from 'drizzle-orm';
 
 export async function GET(request: Request) {
   try {

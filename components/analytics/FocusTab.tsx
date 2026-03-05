@@ -164,7 +164,7 @@ interface FocusTabProps {
 export function FocusTab({ summary: overviewSummary }: FocusTabProps) {
     const [data, setData] = useState<any>(null)
     const [loading, setLoading] = useState(true)
-    const [activePattern, setActivePattern] = useState(null)
+    const [activePattern, setActivePattern] = useState<number | null>(null)
 
     useEffect(() => {
         const from = new Date(); from.setDate(from.getDate() - 7);

@@ -12,7 +12,7 @@ import {
   focusBlocks,
   sessionIntents,
 } from '@/lib/db/schema';
-import { eq, and, lte, gte } from 'drizzle-orm';
+import { eq, and, lte, gte, isNull } from 'drizzle-orm';
 
 export async function GET(request: Request) {
   try {
@@ -83,6 +83,7 @@ export async function GET(request: Request) {
         adherenceScore: focusBlocks.adherenceScore,
         distractionSeconds: focusBlocks.distractionSeconds,
         createdAt: focusBlocks.createdAt,
+        enabled: focusBlocks.enabled,
         intentText: sessionIntents.intentText,
       })
       .from(focusBlocks)
@@ -91,7 +92,8 @@ export async function GET(request: Request) {
         and(
           eq(focusBlocks.userId, userId),
           lte(focusBlocks.scheduledStart, new Date()),
-          gte(focusBlocks.scheduledEnd, new Date())
+          gte(focusBlocks.scheduledEnd, new Date()),
+          isNull(focusBlocks.actualEnd)
         )
       )
       .limit(1);

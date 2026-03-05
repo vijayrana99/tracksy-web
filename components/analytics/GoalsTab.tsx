@@ -26,7 +26,42 @@ function domainColor(domain: string | null) {
     return p[Math.abs(h) % p.length]
 }
 
-function goalStatus(goal: any) {
+// ─── Types ──────────────────────────────────────────────────────────────────
+
+interface Goal {
+    id: string;
+    label: string;
+    type: 'limit' | 'target' | 'ratio' | 'streak' | 'reduction';
+    periodType: 'daily' | 'weekly' | 'monthly';
+    domain: string | null;
+    category: string | null;
+    targetValue: number;
+    currentValue: number;
+    unit: 'seconds' | 'percentage' | 'days' | 'count';
+    streak: number;
+    longestStreak?: number;
+    history: { date: string, value: number, met: boolean }[];
+}
+
+interface Restriction {
+    domain: string;
+    todaySeconds: number;
+    limitSeconds: number;
+    history: number[];
+}
+
+interface BlocklistItem {
+    domain: string;
+    blockedSince: string;
+}
+
+interface GoalsData {
+    goals: Goal[];
+    restrictions: Restriction[];
+    blocklist: BlocklistItem[];
+}
+
+function goalStatus(goal: Goal) {
     const { type, currentValue, targetValue } = goal
     if (type === 'limit') return currentValue <= targetValue ? 'on_track' : 'failed'
     if (type === 'target') return currentValue >= targetValue ? 'achieved' : currentValue >= targetValue * 0.75 ? 'on_track' : 'at_risk'
@@ -36,7 +71,7 @@ function goalStatus(goal: any) {
     return 'on_track'
 }
 
-function goalProgress(goal: any) {
+function goalProgress(goal: Goal) {
     const { type, currentValue, targetValue } = goal
     if (type === 'limit') return Math.max(0, Math.min(100, (1 - currentValue / targetValue) * 100))
     if (type === 'target') return Math.min(100, (currentValue / targetValue) * 100)
@@ -46,7 +81,7 @@ function goalProgress(goal: any) {
     return 50
 }
 
-function goalDisplayValue(goal: any) {
+function goalDisplayValue(goal: Goal) {
     const { type, currentValue, targetValue, unit } = goal
     if (unit === 'seconds') return `${fmt(currentValue)} / ${fmt(targetValue)}`
     if (unit === 'percentage') return `${currentValue}% / ${targetValue}%`
@@ -54,14 +89,14 @@ function goalDisplayValue(goal: any) {
     return `${currentValue} / ${targetValue}`
 }
 
-const STATUS_META: any = {
+const STATUS_META: Record<string, { label: string, color: string, bg: string, dot: string, icon: any }> = {
     on_track: { label: 'On Track', color: 'text-emerald-400', bg: 'bg-emerald-500/15', dot: 'bg-emerald-500', icon: CheckCircle },
     at_risk: { label: 'At Risk', color: 'text-amber-400', bg: 'bg-amber-500/15', dot: 'bg-amber-500', icon: AlertTriangle },
     failed: { label: 'Failed', color: 'text-red-400', bg: 'bg-red-500/15', dot: 'bg-red-500', icon: XCircle },
     achieved: { label: 'Achieved', color: 'text-indigo-400', bg: 'bg-indigo-500/15', dot: 'bg-indigo-500', icon: Star },
 }
 
-const TYPE_META: any = {
+const TYPE_META: Record<string, { label: string, icon: any, color: string, bg: string }> = {
     limit: { label: 'Limit', icon: Clock, color: 'text-red-400', bg: 'bg-red-500/10' },
     target: { label: 'Target', icon: Target, color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
     ratio: { label: 'Ratio', icon: Layers, color: 'text-violet-400', bg: 'bg-violet-500/10' },
@@ -110,7 +145,7 @@ function StreakCalendar({ history, color }: { history: any[], color: string }) {
 
 // ─── Goal History Line Chart ──────────────────────────────────────────────────
 
-function GoalHistoryChart({ goal }: { goal: any }) {
+function GoalHistoryChart({ goal }: { goal: Goal }) {
     const { type, targetValue, history, unit } = goal
     const color = domainColor(goal.domain || goal.category)
     const isLimit = type === 'limit' || type === 'ratio'
@@ -144,7 +179,7 @@ function GoalHistoryChart({ goal }: { goal: any }) {
 
 // ─── Goal Card ────────────────────────────────────────────────────────────────
 
-function GoalCard({ goal, expanded, onToggle }: { goal: any, expanded: boolean, onToggle: () => void }) {
+function GoalCard({ goal, expanded, onToggle }: { goal: Goal, expanded: boolean, onToggle: () => void }) {
     const status = goalStatus(goal)
     const progress = goalProgress(goal)
     const sm = STATUS_META[status]
@@ -245,7 +280,7 @@ function GoalCard({ goal, expanded, onToggle }: { goal: any, expanded: boolean, 
 
 // ─── Restriction Row ──────────────────────────────────────────────────────────
 
-function RestrictionRow({ r }: { r: any }) {
+function RestrictionRow({ r }: { r: Restriction }) {
     const pct = Math.min((r.todaySeconds / r.limitSeconds) * 100, 100)
     const over = r.todaySeconds > r.limitSeconds
     const color = over ? '#ef4444' : pct > 80 ? '#f59e0b' : '#34d399'
@@ -287,7 +322,7 @@ function RestrictionRow({ r }: { r: any }) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export function GoalsTab() {
-    const [data, setData] = useState<any>(null)
+    const [data, setData] = useState<GoalsData | null>(null)
     const [loading, setLoading] = useState(true)
     const [expandedGoal, setExpandedGoal] = useState<string | null>(null)
     const [showAddModal, setShowAddModal] = useState(false)
@@ -306,13 +341,13 @@ export function GoalsTab() {
     const statusCounts = useMemo(() => {
         if (!data) return { on_track: 0, at_risk: 0, failed: 0, achieved: 0 }
         const counts = { on_track: 0, at_risk: 0, failed: 0, achieved: 0 }
-        data.goals.forEach((g: any) => { const s: any = goalStatus(g); counts[s]++ })
+        data.goals.forEach((g: Goal) => { const s = goalStatus(g) as keyof typeof counts; counts[s]++ })
         return counts
     }, [data])
 
     const filtered = useMemo(() => {
         if (!data) return []
-        return data.goals.filter((g: any) => {
+        return data.goals.filter((g: Goal) => {
             const matchType = filterType === 'all' || g.type === filterType
             const matchStatus = filterStatus === 'all' || goalStatus(g) === filterStatus
             return matchType && matchStatus
@@ -446,7 +481,7 @@ export function GoalsTab() {
                 </div>
 
                 <div className="divide-y divide-gray-800/30">
-                    {data.restrictions.map((r: any) => <RestrictionRow key={r.domain} r={r} />)}
+                    {data.restrictions.map((r: Restriction) => <RestrictionRow key={r.domain} r={r} />)}
                 </div>
 
                 <div className="px-5 py-3 border-t border-gray-800/40 bg-gray-900/40">
@@ -466,7 +501,7 @@ export function GoalsTab() {
                     </span>
                 </div>
                 <div className="divide-y divide-gray-800/30">
-                    {data.blocklist.map((b: any) => (
+                    {data.blocklist.map((b: BlocklistItem) => (
                         <div key={b.domain} className="flex items-center gap-4 px-5 py-3.5 hover:bg-gray-800/20 transition-colors">
                             <div className="size-7 rounded-lg bg-red-500/10 flex items-center justify-center flex-shrink-0">
                                 <Ban className="h-3.5 w-3.5 text-red-500" />

@@ -27,6 +27,36 @@ const CAT: Record<string, any> = {
     Other: { color: '#6b7280', bg: 'bg-gray-500/15', text: 'text-gray-400', dot: 'bg-gray-500' },
 }
 
+// ─── Types ──────────────────────────────────────────────────────────────────
+
+interface SiteActivity {
+    domain: string;
+    category: string;
+    totalSeconds: number;
+    totalVisits?: number;
+    visits: number;
+    avgSession: number;
+    longestSession: number;
+    pct: number;
+    delta: number;
+    isNew: boolean;
+    firstSeen: string;
+    trend?: number[];
+}
+
+interface DailyTotal {
+    date: string;
+    dateKey: string;
+    totalSeconds: number;
+    sites: any[];
+}
+
+interface AnalyticsSummary {
+    totalSeconds: number;
+    topSites: { domain: string, totalSeconds: number, totalVisits?: number }[];
+    dailyTotals: { date: string, totalSeconds: number }[];
+}
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function fmt(sec: number) {
@@ -88,7 +118,7 @@ function ProgressBar({ pct, category }: { pct: number, category: string }) {
 
 // ─── Donut Chart ──────────────────────────────────────────────────────────────
 
-function DonutChart({ sites, onHover, hovered }: { sites: any[], onHover: (d: string | null) => void, hovered: string | null }) {
+function DonutChart({ sites, onHover, hovered }: { sites: SiteActivity[], onHover: (d: string | null) => void, hovered: string | null }) {
     const total = sites.reduce((a, s) => a + s.totalSeconds, 0)
     const cx = 120, cy = 120, r = 92, ir = 58
     let angle = -Math.PI / 2
@@ -136,7 +166,7 @@ function BarTooltip({ active, payload }: any) {
 
 // ─── Day Accordion Row ────────────────────────────────────────────────────────
 
-function DayRow({ day, isOpen, onToggle, onSiteClick }: { day: any, isOpen: boolean, onToggle: () => void, onSiteClick: (s: any) => void }) {
+function DayRow({ day, isOpen, onToggle, onSiteClick }: { day: DailyTotal, isOpen: boolean, onToggle: () => void, onSiteClick: (s: SiteActivity) => void }) {
     // Mock sites for daily breakdown since we don't have it from summary
     const mockSites = [
         { domain: 'stitch.withgoogle.com', category: 'Work', totalSeconds: Math.round(day.totalSeconds * 0.4), pct: 40, sessions: 10 },
@@ -179,7 +209,7 @@ function DayRow({ day, isOpen, onToggle, onSiteClick }: { day: any, isOpen: bool
 
 // ─── Site Detail Drawer ───────────────────────────────────────────────────────
 
-function SiteDrawer({ site, onClose }: { site: any, onClose: () => void }) {
+function SiteDrawer({ site, onClose }: { site: SiteActivity, onClose: () => void }) {
     if (!site) return null
     const cm = CAT[site.category] || CAT.Other
     return (
@@ -277,7 +307,7 @@ function SiteDrawer({ site, onClose }: { site: any, onClose: () => void }) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 interface SitesTabProps {
-    summary: any
+    summary: AnalyticsSummary
     heatmap?: any
 }
 
@@ -295,7 +325,7 @@ export function SitesTab({ summary }: SitesTabProps) {
 
     const topSites = useMemo(() => {
         if (!summary?.topSites) return []
-        return summary.topSites.map((site: any) => ({
+        return summary.topSites.map((site: any): SiteActivity => ({
             ...site,
             category: getCategoryForDomain(site.domain),
             visits: site.totalVisits || 0,
@@ -310,7 +340,7 @@ export function SitesTab({ summary }: SitesTabProps) {
 
     const dailyData = useMemo(() => {
         if (!summary?.dailyTotals) return []
-        return summary.dailyTotals.map((d: any) => ({
+        return summary.dailyTotals.map((d: any): DailyTotal => ({
             date: d.date,
             dateKey: d.date,
             totalSeconds: d.totalSeconds,
@@ -327,10 +357,12 @@ export function SitesTab({ summary }: SitesTabProps) {
     }
 
     const filtered = useMemo(() => topSites
-        .filter((s: any) => (activeCat === 'All' || s.category === activeCat) && s.domain.toLowerCase().includes(search.toLowerCase()))
-        .sort((a: any, b: any) => {
+        .filter((s: SiteActivity) => (activeCat === 'All' || s.category === activeCat) && s.domain.toLowerCase().includes(search.toLowerCase()))
+        .sort((a: SiteActivity, b: SiteActivity) => {
             const mul = sortDir === 'desc' ? -1 : 1
-            return mul * (a[sortBy] < b[sortBy] ? -1 : a[sortBy] > b[sortBy] ? 1 : 0)
+            const valA = a[sortBy as keyof SiteActivity] ?? 0
+            const valB = b[sortBy as keyof SiteActivity] ?? 0
+            return mul * (valA < valB ? -1 : valA > valB ? 1 : 0)
         }), [search, activeCat, sortBy, sortDir, topSites])
 
     const SortBtn = ({ col, label }: { col: string, label: string }) => {
@@ -423,7 +455,7 @@ export function SitesTab({ summary }: SitesTabProps) {
                             <DonutChart sites={topSites.slice(0, 10)} onHover={setHoveredDomain} hovered={hoveredDomain} />
                         </div>
                         <div className="flex-1 w-full space-y-2.5">
-                            {topSites.slice(0, 10).map(s => (
+                            {topSites.slice(0, 10).map((s: any) => (
                                 <div key={s.domain}
                                     onMouseEnter={() => setHoveredDomain(s.domain)} onMouseLeave={() => setHoveredDomain(null)}
                                     className={`flex items-center gap-3 cursor-default transition-opacity ${hoveredDomain && hoveredDomain !== s.domain ? 'opacity-30' : 'opacity-100'}`}>
@@ -503,7 +535,7 @@ export function SitesTab({ summary }: SitesTabProps) {
                             <p className="text-gray-500 font-bold">No sites match your filters</p>
                             <button onClick={() => { setSearch(''); setActiveCat('All') }} className="text-indigo-400 text-sm hover:underline">Clear filters</button>
                         </div>
-                    ) : filtered.map((site: any, idx) => (
+                    ) : filtered.map((site: SiteActivity, idx: number) => (
                         <div key={site.domain} onClick={() => setSelectedSite(site)}
                             className="grid grid-cols-[2rem_1fr_6rem_7rem_5rem_5rem_5rem] gap-4 px-5 py-3.5 items-center hover:bg-gray-800/25 cursor-pointer group transition-colors">
                             <span className="text-xs font-black text-gray-700">{idx + 1}</span>
@@ -566,7 +598,7 @@ export function SitesTab({ summary }: SitesTabProps) {
                     </button>
 
                     {/* Day rows */}
-                    {dailyData.map((day: any) => (
+                    {dailyData.map((day: DailyTotal) => (
                         <DayRow key={day.dateKey} day={day}
                             isOpen={expandedDays.has(day.dateKey)}
                             onToggle={() => setExpandedDays(prev => { const n = new Set(prev); n.has(day.dateKey) ? n.delete(day.dateKey) : n.add(day.dateKey); return n })}

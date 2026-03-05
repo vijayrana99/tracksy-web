@@ -191,6 +191,7 @@ export const focusBlocks = pgTable('focus_blocks', {
   recurrenceDayOfWeek: integer('recurrence_day_of_week'),
   blockedCategories: jsonb('blocked_categories'),
   blockedDomains: jsonb('blocked_domains'),
+  enabled: boolean('enabled').notNull().default(true),
   adherenceScore: integer('adherence_score'), // 0-100
   distractionSeconds: integer('distraction_seconds').default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
