@@ -414,6 +414,39 @@ function AdherenceSection({ blocks }: { blocks: FocusBlock[] }) {
                 <div className="flex items-center gap-2">
                     <TrendingUp className="h-4 w-4 text-indigo-400" />
                     <p className="text-sm font-black text-white">Recent Adherence</p>
+                    {/* Info tooltip */}
+                    <div className="relative group">
+                        <AlertCircle className="h-3.5 w-3.5 text-gray-600 hover:text-gray-400 cursor-pointer transition-colors" />
+                        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-64 z-50
+                            invisible group-hover:visible opacity-0 group-hover:opacity-100
+                            transition-all duration-150 pointer-events-none">
+                            <div className="bg-gray-800 border border-gray-700/60 rounded-xl p-3 shadow-xl text-left">
+                                <p className="text-xs font-black text-white mb-1">What is Adherence?</p>
+                                <p className="text-[11px] text-gray-400 leading-relaxed mb-2">
+                                    How well you stayed distraction-free during each focus session.
+                                    100% = no blocked sites visited. Lower = more distractions.
+                                </p>
+                                <div className="space-y-0.5 mb-2">
+                                    {[
+                                        { color: 'bg-emerald-500', label: 'Excellent', range: '≥ 90%' },
+                                        { color: 'bg-amber-500', label: 'Good', range: '50–89%' },
+                                        { color: 'bg-indigo-500', label: 'Improving', range: '< 50%' },
+                                    ].map(({ color, label, range }) => (
+                                        <div key={label} className="flex items-center gap-2">
+                                            <span className={`h-2 w-2 rounded-sm ${color} opacity-80 shrink-0`} />
+                                            <span className="text-[11px] text-gray-300 font-semibold">{label}</span>
+                                            <span className="text-[11px] text-gray-600">{range}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                                <p className="text-[11px] text-gray-500">
+                                    🔥 Streak = consecutive sessions at 90%+
+                                </p>
+                                {/* Arrow */}
+                                <div className="absolute left-1/2 -translate-x-1/2 top-full w-2 h-2 bg-gray-800 border-r border-b border-gray-700/60 rotate-45 -mt-1" />
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 {rate !== null && (
                     <div className="flex items-center gap-3">
@@ -685,9 +718,7 @@ export default function FocusPage() {
             </div>
 
             {/* Adherence */}
-            <div className="max-w-md">
-                <AdherenceSection blocks={blocks} />
-            </div>
+            <AdherenceSection blocks={blocks} />
 
             {/* Modal Form */}
             <FocusBlockForm
