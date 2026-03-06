@@ -173,46 +173,54 @@ function BlockingEditor({
                 </div>
             )}
 
-            {/* Site input */}
-            <div className="flex items-center gap-2">
-                <input value={input} onChange={e => setInput(e.target.value)}
-                    onKeyDown={e => { if (e.key === 'Enter') addSite(input) }}
-                    placeholder="Block a site (e.g. twitter.com)…"
-                    className="flex-1 max-w-xs bg-gray-800/70 border border-gray-700/50 rounded-lg px-3 py-1.5 text-xs text-gray-300 placeholder:text-gray-600 focus:outline-none focus:border-indigo-500/40 transition-all" />
-                <button onClick={() => addSite(input)}
-                    className="text-xs font-bold px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-400 hover:text-white rounded-lg transition-colors">
-                    Add
-                </button>
-            </div>
+            {/* Two-column layout for Blocking */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Site-based blocking */}
+                <div className="space-y-3">
+                    <p className="text-[10px] font-bold text-gray-600 mb-1.5 uppercase tracking-wider">Block by domain</p>
 
-            {/* Quick-add common sites */}
-            <div className="flex flex-wrap gap-1">
-                {COMMON_SITES.filter(s => !blockedSites.includes(s)).map(s => (
-                    <button key={s} onClick={() => addSite(s)}
-                        className="text-[10px] font-semibold text-gray-600 hover:text-gray-400 px-2 py-0.5 rounded hover:bg-gray-800/60 transition-colors">
-                        +{s}
-                    </button>
-                ))}
-            </div>
+                    {/* Site input */}
+                    <div className="flex items-center gap-2">
+                        <input value={input} onChange={e => setInput(e.target.value)}
+                            onKeyDown={e => { if (e.key === 'Enter') addSite(input) }}
+                            placeholder="Block a site (e.g. twitter.com)…"
+                            className="flex-1 bg-gray-800/70 border border-gray-700/50 rounded-lg px-3 py-1.5 text-xs text-gray-300 placeholder:text-gray-600 focus:outline-none focus:border-indigo-500/40 transition-all" />
+                        <button onClick={() => addSite(input)}
+                            className="text-xs font-bold px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-400 hover:text-white rounded-lg transition-colors">
+                            Add
+                        </button>
+                    </div>
 
-            {/* Category toggles */}
-            <div>
-                <p className="text-[10px] font-bold text-gray-600 mb-1.5">Block by category</p>
-                <div className="flex flex-wrap gap-1.5">
-                    {CATEGORIES.map(c => {
-                        const m = CAT_META[c]
-                        const on = blockedCategories.includes(c)
-                        return (
-                            <button key={c} onClick={() => toggleCat(c)}
-                                className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition-all border
-                  ${on
-                                        ? `${m.bg} ${m.text} border-transparent`
-                                        : 'bg-transparent text-gray-600 border-gray-800 hover:border-gray-600 hover:text-gray-400'}`}>
-                                {on && <Check className="h-2.5 w-2.5" />}
-                                {c}
+                    {/* Quick-add common sites */}
+                    <div className="flex flex-wrap gap-1">
+                        {COMMON_SITES.filter(s => !blockedSites.includes(s)).map(s => (
+                            <button key={s} onClick={() => addSite(s)}
+                                className="text-[10px] font-semibold text-gray-600 hover:text-gray-400 px-2 py-0.5 rounded hover:bg-gray-800/60 transition-colors">
+                                +{s}
                             </button>
-                        )
-                    })}
+                        ))}
+                    </div>
+                </div>
+
+                {/* Category-based blocking */}
+                <div className="space-y-3">
+                    <p className="text-[10px] font-bold text-gray-600 mb-1.5 uppercase tracking-wider">Block by category</p>
+                    <div className="flex flex-wrap gap-1.5">
+                        {CATEGORIES.map(c => {
+                            const m = CAT_META[c]
+                            const on = blockedCategories.includes(c)
+                            return (
+                                <button key={c} onClick={() => toggleCat(c)}
+                                    className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition-all border
+                      ${on
+                                            ? `${m.bg} ${m.text} border-transparent`
+                                            : 'bg-transparent text-gray-600 border-gray-800 hover:border-gray-600 hover:text-gray-400'}`}>
+                                    {on && <Check className="h-2.5 w-2.5" />}
+                                    {c}
+                                </button>
+                            )
+                        })}
+                    </div>
                 </div>
             </div>
         </div>
