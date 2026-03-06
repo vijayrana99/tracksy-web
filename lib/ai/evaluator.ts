@@ -7,7 +7,7 @@ import {
     focusBlocks,
     siteCategories
 } from '@/lib/db/schema'
-import { eq, and, gte, lte, sql, desc, sum } from 'drizzle-orm'
+import { eq, and, gte, lte, sql, desc, sum, inArray, or } from 'drizzle-orm'
 import { config } from '@/lib/config'
 
 /**
@@ -158,22 +158,33 @@ export async function evaluateFocusBlock(
 
     if (durationSeconds <= 0) return
 
-    // Distraction seconds: time on non-work/focus domains during the block
-    // For simplicity, we compare against blockedDomains if present
+    let distractionSeconds = 0
     const blockedDomains = (block.blockedDomains as string[]) || []
+    const blockedCategories = (block.blockedCategories as string[]) || []
 
-    const activity = await db.select({
-        total: sum(dailyActivity.timeSeconds)
-    })
-        .from(dailyActivity)
-        .where(and(
-            eq(dailyActivity.userId, block.userId),
-            sql`${dailyActivity.domain} IN ${blockedDomains}`,
-            gte(dailyActivity.date, start),
-            lte(dailyActivity.date, end)
-        ))
+    if (blockedDomains.length > 0 || blockedCategories.length > 0) {
+        const conditions = []
+        if (blockedDomains.length > 0) {
+            conditions.push(inArray(dailyActivity.domain, blockedDomains))
+        }
+        if (blockedCategories.length > 0) {
+            conditions.push(inArray(siteCategories.category, blockedCategories))
+        }
 
-    const distractionSeconds = Number(activity[0]?.total || 0)
+        const [result] = await db.select({
+            total: sum(dailyActivity.timeSeconds)
+        })
+            .from(dailyActivity)
+            .leftJoin(siteCategories, eq(dailyActivity.domain, siteCategories.domain))
+            .where(and(
+                eq(dailyActivity.userId, block.userId),
+                gte(dailyActivity.date, start),
+                lte(dailyActivity.date, end),
+                or(...conditions)
+            ))
+
+        distractionSeconds = Number(result?.total || 0)
+    }
     const adherenceScore = Math.max(0, 100 - Math.floor((distractionSeconds / durationSeconds) * 100))
 
     await db.update(focusBlocks)
