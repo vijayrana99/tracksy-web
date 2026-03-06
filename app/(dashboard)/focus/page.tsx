@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import {
     Brain, Plus, Play, Pause, Square, Clock, Calendar,
     Edit2, Trash2, ChevronDown, ChevronRight, Check, X,
@@ -242,6 +242,19 @@ function ActiveSessionCard({ session, onEnd, onUpdate }: ActiveSessionCardProps)
             setEnding(false)
         }
     }
+
+    // Guard: only auto-end after the countdown has actually been running.
+    // useCountdown initialises remaining=0, so totalSec starts at 0 on mount
+    // before the first effect fires — without this guard it would fire immediately.
+    const hasBeenActive = useRef(false)
+    useEffect(() => {
+        if (totalSec > 0) {
+            hasBeenActive.current = true
+        } else if (totalSec === 0 && hasBeenActive.current && !ending) {
+            handleEnd()
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [totalSec])
 
     const durationMinutes = Math.round((new Date(session.scheduledEnd).getTime() - new Date(session.scheduledStart).getTime()) / 60000)
     const totalSecExpected = durationMinutes * 60
