@@ -3,12 +3,16 @@ import { verifyAccessTokenEdge } from '@/lib/auth/jwt.edge'
 import { config as appConfig } from '@/lib/config'
 
 const PUBLIC_PATHS = ['/login', '/register', '/api/auth', '/_next', '/favicon.ico']
+const API_PATHS = ['/api/']
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
   const isPublic = PUBLIC_PATHS.some(p => pathname.startsWith(p))
   if (isPublic) return NextResponse.next()
+
+  const isApi = API_PATHS.some(p => pathname.startsWith(p))
+  if (isApi) return NextResponse.next()
 
   const token = request.cookies.get('access_token')?.value
   if (!token) {

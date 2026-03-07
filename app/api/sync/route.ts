@@ -15,24 +15,25 @@ import {
   syncSettings,
   writeSyncLog,
 } from '@/lib/sync/upsert';
+import { transformSettingsInput } from '@/lib/sync/transform';
 
 export async function POST(request: Request) {
-  const clientIp = request.headers.get('x-forwarded-for') || 'unknown';
-  const rateLimitResult = syncRateLimit(clientIp);
+  let authUser;
+  try {
+    authUser = await requireAuth(request.headers);
+  } catch {
+    return NextResponse.json(
+      { error: 'Unauthorized' },
+      { status: 401 }
+    );
+  }
+
+  const rateLimitResult = syncRateLimit(authUser.userId);
 
   if (!rateLimitResult.success) {
     return NextResponse.json(
       { error: 'Rate limit exceeded', retryAfter: rateLimitResult.resetAt },
       { status: 429, headers: { 'Retry-After': String(rateLimitResult.resetAt) } }
-    );
-  }
-
-  try {
-    const authUser = await requireAuth(request.headers);
-  } catch {
-    return NextResponse.json(
-      { error: 'Unauthorized' },
-      { status: 401 }
     );
   }
 
@@ -177,42 +178,7 @@ export async function POST(request: Request) {
     }
 
     if (settings) {
-      const settingsInput: Parameters<typeof syncSettings>[1] = {};
-
-      if (settings.preferences) {
-        settingsInput.preferences = settings.preferences;
-      }
-
-      if (settings.blocked) {
-        settingsInput.blockedDomains = settings.blocked.map((b: { domain: string }) => b.domain);
-      }
-
-      if (settings.restrictions) {
-        settingsInput.timeRestrictions = settings.restrictions.map((r: { domain: string; limitSeconds: number }) => ({
-          domain: r.domain,
-          limitSeconds: r.limitSeconds,
-        }));
-      }
-
-      if (settings.notifications) {
-        settingsInput.timeNotifications = settings.notifications.map((n: { domain: string; thresholdSeconds: number; customMessage?: string }) => ({
-          domain: n.domain,
-          thresholdSeconds: n.thresholdSeconds,
-          customMessage: n.customMessage,
-        }));
-      }
-
-      if (settings.deferrals) {
-        settingsInput.blockDeferrals = settings.deferrals.map((d: { domain: string; deferredUntil: Date }) => ({
-          domain: d.domain,
-          deferredUntil: d.deferredUntil,
-        }));
-      }
-
-      if (settings.pomodoro) {
-        settingsInput.pomodoro = settings.pomodoro;
-      }
-
+      const settingsInput = transformSettingsInput(settings);
       await syncSettings(userId, settingsInput);
     }
 

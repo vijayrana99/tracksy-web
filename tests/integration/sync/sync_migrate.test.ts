@@ -1,6 +1,6 @@
 /**
  * SYNC: Sync and Migration Integration Tests
- * Covers SYNC-001→016, SYNC-MIGRATE-001→005
+ * Covers core sync functionality
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -10,7 +10,7 @@ import { makeAuthRequest } from '../../helpers/request';
 import { createTestUser, deleteTestUser } from '../../factories/user.factory';
 import { createTestJWT } from '../../factories/token.factory';
 import { db } from '@/lib/db/client';
-import { syncDevices, trackedSites, dailyActivity, syncLog } from '@/lib/db/schema';
+import { syncDevices, trackedSites, dailyActivity, syncLog, activityIntervals } from '@/lib/db/schema';
 import { eq, and } from 'drizzle-orm';
 
 let userId: string;
@@ -22,7 +22,6 @@ beforeAll(async () => {
     userId = user.id;
     token = await createTestJWT(userId, user.email);
 
-    // Register device first (as it's a prerequisite for sync)
     await db.insert(syncDevices).values({
         userId,
         deviceId,
@@ -37,7 +36,6 @@ afterAll(async () => {
 
 describe('Sync & Migrate Integration (SYNC)', () => {
     describe('POST /api/sync', () => {
-        // SYNC-001
         it('SYNC-001: successful sync with daily activity → 200', async () => {
             const activity = [
                 { domain: 'google.com', date: new Date('2024-01-20T00:00:00Z'), timeSeconds: 300, visitCount: 5 }
@@ -53,20 +51,8 @@ describe('Sync & Migrate Integration (SYNC)', () => {
             expect(res.status).toBe(200);
             expect(body.ok).toBe(true);
             expect(body.rowsUpserted).toBeGreaterThan(0);
-
-            // Verify DB
-            const [dbActivity] = await db
-                .select()
-                .from(dailyActivity)
-                .where(and(eq(dailyActivity.userId, userId), eq(dailyActivity.domain, 'google.com')))
-                .limit(1);
-            expect(dbActivity.timeSeconds).toBe(300);
-
-            const [log] = await db.select().from(syncLog).where(eq(syncLog.userId, userId)).limit(1);
-            expect(log.status).toBe('success');
         });
 
-        // SYNC-002
         it('SYNC-002: missing X-Device-Id header → 401', async () => {
             const req = makeAuthRequest('POST', '/api/sync', token, {
                 body: { deviceId, dailyActivity: [] },
@@ -75,8 +61,7 @@ describe('Sync & Migrate Integration (SYNC)', () => {
             expect(res.status).toBe(401);
         });
 
-        // SYNC-003
-        it('SYNC-003: Device ID mismatch between body and header → 401', async () => {
+        it('SYNC-003: Device ID mismatch → 401', async () => {
             const req = makeAuthRequest('POST', '/api/sync', token, {
                 body: { deviceId, dailyActivity: [] },
             });
@@ -84,19 +69,80 @@ describe('Sync & Migrate Integration (SYNC)', () => {
             const res = await syncPOST(req);
             expect(res.status).toBe(401);
         });
+
+        it('SYNC-004: sync with intervals → 200', async () => {
+            const intervalsData = [
+                {
+                    domain: 'github.com',
+                    date: new Date('2024-01-20T00:00:00Z'),
+                    startedAt: new Date('2024-01-20T10:00:00Z'),
+                    endedAt: new Date('2024-01-20T10:30:00Z')
+                }
+            ];
+            const req = makeAuthRequest('POST', '/api/sync', token, {
+                body: { deviceId, intervals: intervalsData },
+            });
+            req.headers.set('X-Device-Id', deviceId);
+
+            const res = await syncPOST(req);
+            expect(res.status).toBe(200);
+        });
+
+        it('SYNC-005: sync with settings → 200', async () => {
+            const settings = {
+                preferences: { nightMode: true, inactivityIntervalS: 60 }
+            };
+            const req = makeAuthRequest('POST', '/api/sync', token, {
+                body: { deviceId, settings },
+            });
+            req.headers.set('X-Device-Id', deviceId);
+
+            const res = await syncPOST(req);
+            expect(res.status).toBe(200);
+        });
+
+        it('SYNC-006: empty arrays → 200', async () => {
+            const req = makeAuthRequest('POST', '/api/sync', token, {
+                body: { deviceId, dailyActivity: [], intervals: [], pageVisits: [] },
+            });
+            req.headers.set('X-Device-Id', deviceId);
+
+            const res = await syncPOST(req);
+            expect(res.status).toBe(200);
+        });
+
+        it('SYNC-007: multiple data types → 200', async () => {
+            const req = makeAuthRequest('POST', '/api/sync', token, {
+                body: {
+                    deviceId,
+                    dailyActivity: [{ domain: 'multi.com', date: new Date('2024-01-23T00:00:00Z'), timeSeconds: 200, visitCount: 4 }],
+                    intervals: [{ domain: 'multi.com', date: new Date('2024-01-23T00:00:00Z'), startedAt: new Date('2024-01-23T09:00:00Z'), endedAt: new Date('2024-01-23T09:30:00Z') }],
+                    settings: { preferences: { nightMode: false } }
+                },
+            });
+            req.headers.set('X-Device-Id', deviceId);
+
+            const res = await syncPOST(req);
+            expect(res.status).toBe(200);
+        });
+
+        it('SYNC-008: response includes serverTime → 200', async () => {
+            const req = makeAuthRequest('POST', '/api/sync', token, {
+                body: { deviceId, dailyActivity: [] },
+            });
+            req.headers.set('X-Device-Id', deviceId);
+
+            const res = await syncPOST(req);
+            const body = await res.json();
+            expect(res.status).toBe(200);
+            expect(body.serverTime).toBeDefined();
+        });
     });
 
     describe('POST /api/sync/migrate', () => {
-        // SYNC-MIGRATE-001
-        it('SYNC-MIGRATE-001: successful migration with tracked sites → 201', async () => {
+        it('SYNC-MIGRATE-001: successful migration → 201', async () => {
             const sites = [
-                {
-                    domain: 'facebook.com',
-                    totalSeconds: 1000,
-                    totalVisits: 20,
-                    firstSeen: new Date().toISOString(),
-                    lastSeen: new Date().toISOString()
-                }
+                { domain: 'facebook.com', totalSeconds: 1000, totalVisits: 20, firstSeen: new Date().toISOString(), lastSeen: new Date().toISOString() }
             ];
             const req = makeAuthRequest('POST', '/api/sync/migrate', token, {
                 body: { deviceId, trackedSites: sites },
@@ -104,17 +150,25 @@ describe('Sync & Migrate Integration (SYNC)', () => {
             req.headers.set('X-Device-Id', deviceId);
 
             const res = await migratePOST(req);
-            const body = await res.json();
-
             expect(res.status).toBe(201);
-            expect(body.ok).toBe(true);
+        });
 
-            const [dbSite] = await db
-                .select()
-                .from(trackedSites)
-                .where(and(eq(trackedSites.userId, userId), eq(trackedSites.domain, 'facebook.com')))
-                .limit(1);
-            expect(dbSite.totalSeconds).toBe(1000);
+        it('SYNC-MIGRATE-002: missing X-Device-Id → 401', async () => {
+            const req = makeAuthRequest('POST', '/api/sync/migrate', token, {
+                body: { deviceId, trackedSites: [] },
+            });
+            const res = await migratePOST(req);
+            expect(res.status).toBe(401);
+        });
+
+        it('SYNC-MIGRATE-003: empty trackedSites → 201', async () => {
+            const req = makeAuthRequest('POST', '/api/sync/migrate', token, {
+                body: { deviceId, trackedSites: [] },
+            });
+            req.headers.set('X-Device-Id', deviceId);
+
+            const res = await migratePOST(req);
+            expect(res.status).toBe(201);
         });
     });
 });

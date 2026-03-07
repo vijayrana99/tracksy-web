@@ -1,9 +1,9 @@
 'use client'
 
 import { useEffect, useState, useCallback, use } from 'react'
-import { useSearchParams, useRouter } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { formatDuration } from '@/lib/utils/time'
-import { getDateRange, getDefaultDateRange } from '@/lib/utils/date-range'
+import { getDefaultDateRange } from '@/lib/utils/date-range'
 
 interface Site {
   domain: string
@@ -53,23 +53,38 @@ function Pagination({ page, pages, onPageChange }: {
 
 export default function SitesPage({ searchParams }: { searchParams: Promise<{ page?: string; q?: string; sort?: string; range?: string }> }) {
   const resolvedParams = use(searchParams)
-  const searchParamsHook = useSearchParams()
   const router = useRouter()
 
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState<SitesResponse | null>(null)
   const [searchInput, setSearchInput] = useState(resolvedParams.q || '')
 
-  const dateRange = searchParamsHook.get('range') || getDefaultDateRange()
-  const page = parseInt(searchParamsHook.get('page') || '1', 10)
-  const q = searchParamsHook.get('q') || ''
-  const sort = searchParamsHook.get('sort') || 'time'
+  const dateRange = resolvedParams.range || getDefaultDateRange()
+  const page = parseInt(resolvedParams.page || '1', 10)
+  const q = resolvedParams.q || ''
+  const sort = resolvedParams.sort || 'time'
 
   const fetchSites = useCallback(async () => {
     setLoading(true)
     try {
-      const { from, to } = getDateRange(dateRange)
-      const queryParams = new URLSearchParams({ page: String(page), from, to })
+      const from = new Date()
+      const to = new Date()
+      if (dateRange === '7d') {
+        from.setDate(from.getDate() - 7)
+      } else if (dateRange === '30d') {
+        from.setDate(from.getDate() - 30)
+      } else if (dateRange === '90d') {
+        from.setDate(from.getDate() - 90)
+      } else if (dateRange === 'today') {
+        to.setHours(23, 59, 59, 999)
+      }
+      from.setHours(0, 0, 0, 0)
+      
+      const queryParams = new URLSearchParams({ 
+        page: String(page), 
+        from: from.toISOString().split('T')[0], 
+        to: to.toISOString().split('T')[0] 
+      })
       if (q) queryParams.set('q', q)
       if (sort) queryParams.set('sort', sort)
 
@@ -89,23 +104,29 @@ export default function SitesPage({ searchParams }: { searchParams: Promise<{ pa
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
-    const url = new URLSearchParams(searchParamsHook.toString())
-    url.set('page', '1')
-    if (searchInput) url.set('q', searchInput)
-    else url.delete('q')
-    router.push(`?${url.toString()}`)
+    const params = new URLSearchParams()
+    params.set('page', '1')
+    if (searchInput) params.set('q', searchInput)
+    if (dateRange) params.set('range', dateRange)
+    if (sort) params.set('sort', sort)
+    router.push(`?${params.toString()}`)
   }
 
   const handleSort = (newSort: string) => {
-    const url = new URLSearchParams(searchParamsHook.toString())
-    url.set('sort', newSort)
-    router.push(`?${url.toString()}`)
+    const params = new URLSearchParams()
+    params.set('sort', newSort)
+    if (q) params.set('q', q)
+    if (dateRange) params.set('range', dateRange)
+    router.push(`?${params.toString()}`)
   }
 
   const handlePageChange = (newPage: number) => {
-    const url = new URLSearchParams(searchParamsHook.toString())
-    url.set('page', String(newPage))
-    router.push(`?${url.toString()}`)
+    const params = new URLSearchParams()
+    params.set('page', String(newPage))
+    if (q) params.set('q', q)
+    if (dateRange) params.set('range', dateRange)
+    if (sort) params.set('sort', sort)
+    router.push(`?${params.toString()}`)
   }
 
   const formatDate = (dateStr: string) => {

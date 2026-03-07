@@ -75,8 +75,12 @@ export async function GET(request: Request) {
         faviconUrl: `https://www.google.com/s2/favicons?domain=${s.domain}&sz=32`,
         totalSeconds: Number(s.totalSeconds),
         totalVisits: Number(s.totalVisits),
-        firstSeen: (s.firstSeen as Date).toISOString(),
-        lastSeen: (s.lastSeen as Date).toISOString(),
+        firstSeen: s.firstSeen instanceof Date 
+          ? s.firstSeen.toISOString() 
+          : String(s.firstSeen),
+        lastSeen: s.lastSeen instanceof Date 
+          ? s.lastSeen.toISOString() 
+          : String(s.lastSeen),
       }));
     } else {
       const whereConditions = [eq(trackedSites.userId, userId)];
@@ -116,8 +120,12 @@ export async function GET(request: Request) {
         faviconUrl: s.faviconUrl,
         totalSeconds: s.totalSeconds,
         totalVisits: s.totalVisits,
-        firstSeen: s.firstSeen.toISOString(),
-        lastSeen: s.lastSeen.toISOString(),
+        firstSeen: s.firstSeen instanceof Date 
+          ? s.firstSeen.toISOString() 
+          : String(s.firstSeen),
+        lastSeen: s.lastSeen instanceof Date 
+          ? s.lastSeen.toISOString() 
+          : String(s.lastSeen),
       }));
     }
 

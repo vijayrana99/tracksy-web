@@ -171,8 +171,20 @@ export function FocusTab({ summary: overviewSummary }: FocusTabProps) {
         const to = new Date();
         fetch(`/api/stats/focus?from=${from.toISOString()}&to=${to.toISOString()}`)
             .then(res => res.json())
-            .then(d => { setData(d); setLoading(false); })
-            .catch(err => { console.error(err); setLoading(false); });
+            .then(d => {
+                if (d.error) {
+                    console.error('API Error:', d.error);
+                    setData(null);
+                } else {
+                    setData(d);
+                }
+                setLoading(false);
+            })
+            .catch(err => {
+                console.error(err);
+                setData(null);
+                setLoading(false);
+            });
     }, [])
 
     const timelineDays = useMemo(() => {
@@ -202,13 +214,21 @@ export function FocusTab({ summary: overviewSummary }: FocusTabProps) {
     if (loading) return <div className="py-20 text-center text-gray-500 font-bold">Loading focus intelligence...</div>
     if (!data) return <div className="py-20 text-center text-red-500 font-bold">Failed to load focus metrics.</div>
 
-    const { focusScore, prevFocusScore, dailyFocus, deepWorkBlocks, switchesByHour, pomodoroSummary, pomodoroSessions } = data
+    const {
+        focusScore = 0,
+        prevFocusScore = 0,
+        dailyFocus = [],
+        deepWorkBlocks = [],
+        switchesByHour = [],
+        pomodoroSummary = { completed: 0, target: 4, rate: 0, streak: 0 },
+        pomodoroSessions = []
+    } = data
 
-    const totalDeepWorkSeconds = deepWorkBlocks.reduce((a: any, b: any) => a + b.durationSeconds, 0)
+    const totalDeepWorkSeconds = deepWorkBlocks.reduce((a: any, b: any) => a + (b.durationSeconds || 0), 0)
     const avgBlockSeconds = deepWorkBlocks.length > 0 ? Math.round(totalDeepWorkSeconds / deepWorkBlocks.length) : 0
-    const longestBlock = deepWorkBlocks.length > 0 ? [...deepWorkBlocks].sort((a, b) => b.durationSeconds - a.durationSeconds)[0] : null
+    const longestBlock = deepWorkBlocks.length > 0 ? [...deepWorkBlocks].sort((a, b) => (b.durationSeconds || 0) - (a.durationSeconds || 0))[0] : null
 
-    const avgSwitchesPerHour = switchesByHour.length > 0 ? Math.round(switchesByHour.reduce((a: any, h: any) => a + h.switches, 0) / switchesByHour.length) : 0
+    const avgSwitchesPerHour = switchesByHour.length > 0 ? Math.round(switchesByHour.reduce((a: any, h: any) => a + (h.switches || 0), 0) / switchesByHour.length) : 0
     const switchLevel = avgSwitchesPerHour <= 8 ? { label: 'Healthy', color: 'text-emerald-400', bg: 'bg-emerald-500/15' }
         : avgSwitchesPerHour <= 14 ? { label: 'Moderate', color: 'text-amber-400', bg: 'bg-amber-500/15' }
             : { label: 'High fragmentation', color: 'text-red-400', bg: 'bg-red-500/15' }

@@ -64,8 +64,22 @@ export async function upsertDailyActivity(
     domain: cleanDomain(row.domain),
   }));
 
-  for (let i = 0; i < cleanedRows.length; i += BATCH_SIZE) {
-    const batch = cleanedRows.slice(i, i + BATCH_SIZE);
+  const deduplicated = new Map<string, DailyActivityRow>();
+  for (const row of cleanedRows) {
+    const key = `${row.domain}-${row.date}`;
+    const existing = deduplicated.get(key);
+    if (existing) {
+      existing.timeSeconds = Math.max(existing.timeSeconds, row.timeSeconds);
+      existing.visitCount = Math.max(existing.visitCount, row.visitCount);
+    } else {
+      deduplicated.set(key, { ...row });
+    }
+  }
+
+  const uniqueRows = Array.from(deduplicated.values());
+
+  for (let i = 0; i < uniqueRows.length; i += BATCH_SIZE) {
+    const batch = uniqueRows.slice(i, i + BATCH_SIZE);
     await db.insert(dailyActivity).values(
       batch.map((row) => ({
         userId,
@@ -84,7 +98,7 @@ export async function upsertDailyActivity(
     });
   }
 
-  return cleanedRows.length;
+  return uniqueRows.length;
 }
 
 export async function updateTrackedSitesTotals(userId: string): Promise<void> {

@@ -14,6 +14,7 @@ import {
   writeSyncLog,
 } from '@/lib/sync/upsert';
 import { cleanDomain } from '@/lib/utils/domain';
+import { requireAuth } from '@/lib/auth/middleware';
 
 export async function POST(request: Request) {
   const deviceIdHeader = request.headers.get('X-Device-Id');
@@ -44,7 +45,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const [device] = await db
+  let userId: string;
+
+  const [existingDevice] = await db
     .select({
       userId: syncDevices.userId,
       deviceName: syncDevices.deviceName,
@@ -54,14 +57,22 @@ export async function POST(request: Request) {
     .where(eq(syncDevices.deviceId, deviceId))
     .limit(1);
 
-  if (!device) {
-    return NextResponse.json(
-      { error: 'Device not registered' },
-      { status: 401 }
-    );
-  }
+  if (existingDevice) {
+    userId = existingDevice.userId;
+  } else {
+    const authUser = await requireAuth(request.headers);
+    userId = authUser.userId;
 
-  const userId = device.userId;
+    await db
+      .insert(syncDevices)
+      .values({
+        userId,
+        deviceId,
+        deviceName: null,
+        userAgent: null,
+      })
+      .onConflictDoNothing();
+  }
   let rowsUpserted = 0;
 
   const limitedDailyActivity = dailyActivity?.slice(0, config.sync.maxDailyRows);
@@ -83,8 +94,8 @@ export async function POST(request: Request) {
     await registerDevice(
       userId,
       deviceId,
-      device.deviceName ?? undefined,
-      device.userAgent ?? undefined
+      existingDevice?.deviceName ?? undefined,
+      existingDevice?.userAgent ?? undefined
     );
 
     if (limitedDailyActivity && limitedDailyActivity.length > 0) {

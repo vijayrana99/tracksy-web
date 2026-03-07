@@ -13,6 +13,8 @@ import {
   sessionIntents,
 } from '@/lib/db/schema';
 import { eq, and, lte, gte, isNull } from 'drizzle-orm';
+import { transformSettingsInput } from '@/lib/sync/transform';
+import { syncSettings } from '@/lib/sync/upsert';
 
 export async function GET(request: Request) {
   try {
@@ -118,6 +120,25 @@ export async function GET(request: Request) {
     console.error('[settings] GET error:', error);
     return NextResponse.json(
       { error: 'Failed to fetch settings' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const authUser = await requireAuth(request.headers);
+    const userId = authUser.userId;
+
+    const body = await request.json();
+    const transformed = transformSettingsInput(body);
+    await syncSettings(userId, transformed);
+
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error('[settings] PATCH error:', error);
+    return NextResponse.json(
+      { error: 'Failed to update settings' },
       { status: 500 }
     );
   }

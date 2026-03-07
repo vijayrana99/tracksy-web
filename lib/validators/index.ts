@@ -27,6 +27,7 @@ export const CreateGoalSchema = BaseCreateGoalSchema.refine(data => {
 
 export const BaseFocusBlockSchema = z.object({
   label: z.string().max(100).optional(),
+  status: z.enum(['scheduled', 'active', 'paused', 'completed', 'cancelled']).optional(),
   scheduledStart: z.string().datetime(),
   scheduledEnd: z.string().datetime(),
   actualStart: z.string().datetime().optional(),
@@ -140,15 +141,15 @@ const settingsSchema = z
   .object({
     preferences: z
       .object({
-        nightMode: z.boolean().optional(),
-        viewTimeInBadge: z.boolean().optional(),
-        inactivityIntervalS: z.number().int().optional(),
-        dailyNotificationEnabled: z.boolean().optional(),
-        dailyNotificationTimeMs: z.number().int().optional(),
-        allowBlockDeferral: z.boolean().optional(),
-        showChangelog: z.boolean().optional(),
-        installDate: z.string().optional().transform((val) => (val ? new Date(val) : undefined)),
-        timezone: z.string().optional(),
+        nightMode: z.boolean().optional().nullable(),
+        viewTimeInBadge: z.boolean().optional().nullable(),
+        inactivityIntervalS: z.number().int().optional().nullable(),
+        dailyNotificationEnabled: z.boolean().optional().nullable(),
+        dailyNotificationTimeMs: z.number().int().optional().nullable(),
+        allowBlockDeferral: z.boolean().optional().nullable(),
+        showChangelog: z.boolean().optional().nullable(),
+        installDate: z.string().optional().nullable().transform((val) => (val ? new Date(val) : undefined)),
+        timezone: z.string().optional().nullable(),
       })
       .optional(),
     blocked: z
@@ -193,9 +194,11 @@ const settingsSchema = z
         soundAfterRest: z.boolean().optional(),
         soundAfterFinish: z.boolean().optional(),
       })
-      .optional(),
+      .optional()
+      .nullable(),
   })
   .optional()
+  .nullable()
 
 export const sync = {
   sync: z.object({

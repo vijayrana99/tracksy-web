@@ -183,6 +183,7 @@ export const focusBlocks = pgTable('focus_blocks', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   label: text('label'),
+  status: text('status').notNull().default('scheduled'), // scheduled, active, paused, completed, cancelled
   scheduledStart: timestamp('scheduled_start', { withTimezone: true }).notNull(),
   scheduledEnd: timestamp('scheduled_end', { withTimezone: true }).notNull(),
   actualStart: timestamp('actual_start', { withTimezone: true }),
@@ -195,6 +196,7 @@ export const focusBlocks = pgTable('focus_blocks', {
   adherenceScore: integer('adherence_score'), // 0-100
   distractionSeconds: integer('distraction_seconds').default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => ({
   userIdIdx: index('focus_blocks_user_id_idx').on(table.userId),
 }));
@@ -399,6 +401,8 @@ export const siteCategories = pgTable('site_categories', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   domain: text('domain').notNull(),
   category: text('category').notNull(),
+  isCustom: boolean('is_custom').notNull().default(false),
+  source: text('source').notNull().default('auto'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => ({
@@ -452,4 +456,15 @@ export const syncLog = pgTable('sync_log', {
   errorMessage: text('error_message'),
 }, (table) => ({
   userDeviceIdx: index('sync_log_user_device_idx').on(table.userId, table.deviceId),
+}));
+
+export const dayAnnotations = pgTable('day_annotations', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  date: timestamp('date', { withTimezone: true }).notNull(),
+  noteText: text('note_text').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.date] }),
+  userDateIdx: index('day_annotations_user_date_idx').on(table.userId, table.date),
 }));
