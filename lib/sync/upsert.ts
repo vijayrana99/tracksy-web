@@ -176,7 +176,7 @@ export async function upsertHourlyActivity(
 
   for (const date of dates) {
     const dateStart = new Date(date);
-    dateStart.setHours(0, 0, 0, 0);
+    dateStart.setUTCHours(0, 0, 0, 0);
 
     const intervals = await db
       .select()
@@ -195,7 +195,7 @@ export async function upsertHourlyActivity(
     >();
 
     for (const interval of intervals) {
-      const hour = interval.startedAt.getHours();
+      const hour = interval.startedAt.getUTCHours();
       const key = `${interval.domain}-${hour}`;
       const duration =
         (interval.endedAt.getTime() - interval.startedAt.getTime()) / 1000;

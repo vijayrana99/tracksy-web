@@ -103,7 +103,7 @@ function HourlyChart({ data }: { data: Array<{ hour: number; totalSeconds: numbe
   const chartData = Array.from({ length: 24 }, (_, i) => {
     const hourData = data.find((d) => d.hour === i)
     return { hour: i, time: hourData?.totalSeconds || 0 }
-  }).filter((_, i) => i >= 7 && i <= 20)
+  })
 
   const peak = Math.max(...chartData.map((d) => d.time))
   const peakHour = chartData.find((d) => d.time === peak)
@@ -111,30 +111,46 @@ function HourlyChart({ data }: { data: Array<{ hour: number; totalSeconds: numbe
   return (
     <div>
       {peakHour && peak > 0 && (
-        <p className="mb-3 text-xs text-gray-500">Peak activity at {peakHour.hour}:00</p>
+        <p className="mb-3 text-[10px] uppercase tracking-wider text-gray-400">Peak activity at {peakHour.hour % 12 || 12}{peakHour.hour >= 12 ? 'PM' : 'AM'}</p>
       )}
       <ResponsiveContainer width="100%" height={180}>
-        <BarChart data={chartData} margin={{ top: 4, right: 0, left: -28, bottom: 0 }}>
+        <BarChart data={chartData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
           <XAxis
             dataKey="hour"
-            tick={{ fontSize: 10, fill: '#6b7280' }}
-            tickFormatter={(v) => `${v}AM`.replace('12AM', '12PM')}
-            axisLine={false}
+            tick={{ fontSize: 9, fill: '#94a3b8' }}
+            tickFormatter={(v) => {
+              if (v % 2 !== 0) return '' // Show 2h labels
+              const h = v % 12 || 12
+              const ampm = v >= 12 ? 'PM' : 'AM'
+              return `${h}${ampm}`
+            }}
+            axisLine={{ stroke: '#334155', strokeWidth: 1 }}
             tickLine={false}
-            interval={2}
           />
           <YAxis hide />
           <Tooltip
-            contentStyle={{ backgroundColor: '#111827', border: '1px solid #374151', borderRadius: '8px', fontSize: '12px' }}
-            labelStyle={{ color: '#9ca3af' }}
+            cursor={{ fill: 'rgba(255, 255, 255, 0.05)' }}
+            contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px', fontSize: '11px' }}
+            itemStyle={{ color: '#f1f5f9' }}
+            labelStyle={{ color: '#94a3b8', marginBottom: '4px' }}
             formatter={(value: number) => [formatDuration(value), 'Time']}
-            labelFormatter={(label) => `${label}:00`}
+            labelFormatter={(label) => {
+              const h = label % 12 || 12
+              const ampm = label >= 12 ? 'PM' : 'AM'
+              return `${h}:00 ${ampm}`
+            }}
           />
-          <Bar dataKey="time" radius={[4, 4, 0, 0]} maxBarSize={24}>
+          <Bar dataKey="time" radius={[3, 3, 0, 0]} maxBarSize={16}>
             {chartData.map((entry, index) => (
               <Cell
                 key={index}
-                fill={entry.time === peak && peak > 0 ? '#818cf8' : entry.time > 0 ? '#4f46e5' : '#1f2937'}
+                fill={entry.time === peak && peak > 0
+                  ? '#818cf8'
+                  : entry.time > 0
+                    ? '#6366f1'
+                    : '#1e293b' // Lighter gray for empty bars
+                }
+                fillOpacity={entry.time > 0 ? 1 : 0.5}
               />
             ))}
           </Bar>
@@ -470,6 +486,7 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
   const [activeGoals, setActiveGoals] = useState<any[]>([])
   const [activeFocusBlock, setActiveFocusBlock] = useState<any>(null)
   const [pendingSuggestion, setPendingSuggestion] = useState<any>(null)
+  const [hourlyActivityData, setHourlyActivityData] = useState<any[]>([])
 
   useEffect(() => {
     searchParams.then(setParams)
@@ -502,17 +519,20 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
       setLoading(true)
       try {
         const { from, to, prevFrom, prevTo } = getDateRange(dateRange)
-        const [summaryRes, compareRes, settingsRes, goalsRes, suggestionsRes] = await Promise.all([
+        const [summaryRes, hourlyRes, compareRes, settingsRes, goalsRes, suggestionsRes] = await Promise.all([
           fetch(`/api/stats/summary?from=${from}&to=${to}`),
+          fetch(`/api/stats/hourly?from=${from}&to=${to}`),
           fetch(`/api/stats/compare?from=${from}&to=${to}&prevFrom=${prevFrom}&prevTo=${prevTo}`),
           fetch('/api/settings'),
           fetch('/api/goals').catch(() => null),
           fetch('/api/ai/suggestions?status=pending&limit=1').catch(() => null),
         ])
         const summaryData = await summaryRes.json()
+        const hourlyDataJson = await hourlyRes.json()
         const compareData = await compareRes.json()
         const settingsData = await settingsRes.json()
         setSummary(summaryData)
+        setHourlyActivityData(hourlyDataJson.hourlyActivity || [])
         setCompare(compareData)
         setPomodoroEnabled(settingsData.pomodoro?.isEnabled || false)
         setActiveFocusBlock(settingsData.activeFocusBlock || null)
@@ -534,9 +554,8 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
   }, [dateRange])
 
   const hourlyData = useMemo(() => {
-    if (!summary?.dailyTotals) return []
-    return summary.dailyTotals.map((d: any, i: number) => ({ hour: i, totalSeconds: d.totalSeconds }))
-  }, [summary])
+    return hourlyActivityData
+  }, [hourlyActivityData])
 
   const categoryData = useMemo(() => {
     if (!summary?.topSites?.length) return []
