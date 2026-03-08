@@ -196,9 +196,9 @@ function CategoryDonut({ data }: { data: Array<{ name: string; value: number; co
           </Pie>
           <Tooltip
             contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px', fontSize: '11px' }}
-            itemStyle={{ color: '#f8fafc' }}
-            labelStyle={{ color: '#94a3b8', marginBottom: '4px' }}
-            formatter={(value: number) => [formatDuration(value), '']}
+            itemStyle={{ color: '#f8fafc', paddingTop: '0px' }}
+            labelStyle={{ color: '#94a3b8', fontWeight: '600', marginBottom: '2px' }}
+            formatter={(value: number) => [formatDuration(value), 'Time Spent']}
           />
         </PieChart>
       </ResponsiveContainer>
@@ -258,7 +258,9 @@ function WeeklyFocusChart({ data }: { data: Array<{ day: string; hours: number }
         <XAxis dataKey="day" tick={{ fontSize: 10, fill: '#6b7280' }} axisLine={false} tickLine={false} />
         <YAxis tick={{ fontSize: 10, fill: '#6b7280' }} axisLine={false} tickLine={false} />
         <Tooltip
-          contentStyle={{ backgroundColor: '#111827', border: '1px solid #374151', borderRadius: '8px', fontSize: '12px' }}
+          contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px', fontSize: '11px' }}
+          itemStyle={{ color: '#f8fafc' }}
+          labelStyle={{ color: '#94a3b8', marginBottom: '4px' }}
           formatter={(v: number) => [`${v}h`, 'Focus Hours']}
         />
         <Area

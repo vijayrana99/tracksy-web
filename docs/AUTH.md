@@ -15,13 +15,13 @@ Tracksy uses JWT-based authentication with refresh token rotation.
 ### Access Token
 
 - **Purpose**: Authorize API requests
-- **Lifetime**: 15 minutes
-- **Storage**: Memory (recommended) or HttpOnly cookie
+- **Lifetime**: Configurable via `JWT_ACCESS_EXPIRES` env var (default: 720m / 12 hours)
+- **Storage**: HttpOnly cookie (recommended)
 
 ### Refresh Token
 
 - **Purpose**: Obtain new access tokens
-- **Lifetime**: 90 days
+- **Lifetime**: 90 days (configurable via `JWT_REFRESH_EXPIRES`)
 - **Storage**: Client storage
 - **Rotation**: New token issued on each use
 
