@@ -477,6 +477,26 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
 
   const dateRange = params.range || getDefaultDateRange()
 
+  const getCompareLabel = (range: string): string => {
+    switch (range) {
+      case '1d': return 'vs yesterday'
+      case '7d': return 'vs last 7 days'
+      case '15d': return 'vs last 15 days'
+      case '30d': return 'vs last 30 days'
+      default: return 'vs previous period'
+    }
+  }
+
+  const getRangeLabel = (range: string): string => {
+    switch (range) {
+      case '1d': return "Today's"
+      case '7d': return 'Last 7 Days'
+      case '15d': return 'Last 15 Days'
+      case '30d': return 'Last 30 Days'
+      default: return 'Top Sites'
+    }
+  }
+
   useEffect(() => {
     async function fetchData() {
       setLoading(true)
@@ -591,14 +611,14 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
         <StatCard
           label="Total Screen Time"
           value={formatDuration(summary?.totalSeconds || 0)}
-          subValue={timeChangePercent !== undefined ? `${Math.abs(Math.round(timeChangePercent))}% vs yesterday` : undefined}
+          subValue={timeChangePercent !== undefined ? `${Math.abs(Math.round(timeChangePercent))}% ${getCompareLabel(dateRange)}` : undefined}
           trend={(timeChange ?? 0) >= 0 ? 'up' : 'down'}
           accent="linear-gradient(90deg,#6366f1,#8b5cf6)"
         />
         <StatCard
           label="Sites Visited"
           value={String(summary?.uniqueSites || 0)}
-          subValue={compare?.delta?.totalVisits !== undefined ? `${compare.delta.totalVisits >= 0 ? '+' : ''}${compare.delta.totalVisits} vs yesterday` : undefined}
+          subValue={compare?.delta?.totalVisits !== undefined ? `${compare.delta.totalVisits >= 0 ? '+' : ''}${compare.delta.totalVisits} ${getCompareLabel(dateRange)}` : undefined}
           trend={compare?.delta?.totalVisits !== undefined ? (compare.delta.totalVisits >= 0 ? 'up' : 'down') : 'neutral'}
           accent="linear-gradient(90deg,#0ea5e9,#38bdf8)"
         />
@@ -631,7 +651,7 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
         </div>
         <div className="rounded-xl border border-gray-800 bg-gray-900/60 p-5 lg:col-span-2 backdrop-blur-sm">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-semibold text-gray-100">Today's Top Sites</h3>
+            <h3 className="text-sm font-semibold text-gray-100">{getRangeLabel(dateRange)} Top Sites</h3>
             <button className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-800 hover:text-gray-300 transition-colors">
               <MoreHorizontal className="h-4 w-4" />
             </button>
