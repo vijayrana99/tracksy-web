@@ -195,10 +195,21 @@ function CategoryDonut({ data }: { data: Array<{ name: string; value: number; co
             ))}
           </Pie>
           <Tooltip
-            contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px', fontSize: '11px' }}
-            itemStyle={{ color: '#f8fafc', paddingTop: '0px' }}
-            labelStyle={{ color: '#94a3b8', fontWeight: '600', marginBottom: '2px' }}
-            formatter={(value: number) => [formatDuration(value), 'Time Spent']}
+            content={({ active, payload }) => {
+              if (active && payload && payload.length) {
+                const data = payload[0].payload;
+                return (
+                  <div className="rounded-lg border border-slate-700 bg-[#0f172a] p-2 text-[11px] shadow-xl">
+                    <p className="mb-1 font-bold tracking-wider text-slate-400 uppercase">{data.name}</p>
+                    <p className="text-slate-100">
+                      <span className="text-slate-500">Time Spent: </span>
+                      {formatDuration(data.value)}
+                    </p>
+                  </div>
+                );
+              }
+              return null;
+            }}
           />
         </PieChart>
       </ResponsiveContainer>
@@ -493,6 +504,8 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
   const [activeFocusBlock, setActiveFocusBlock] = useState<any>(null)
   const [pendingSuggestion, setPendingSuggestion] = useState<any>(null)
   const [hourlyActivityData, setHourlyActivityData] = useState<any[]>([])
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const [isRefreshingStats, setIsRefreshingStats] = useState(false)
 
   useEffect(() => {
     searchParams.then(setParams)
@@ -520,42 +533,62 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
     }
   }
 
-  useEffect(() => {
-    async function fetchData() {
-      setLoading(true)
-      try {
-        const { from, to, prevFrom, prevTo } = getDateRange(dateRange)
-        const [summaryRes, hourlyRes, compareRes, settingsRes, goalsRes, suggestionsRes] = await Promise.all([
-          fetch(`/api/stats/summary?from=${from}&to=${to}`),
-          fetch(`/api/stats/hourly?from=${from}&to=${to}`),
-          fetch(`/api/stats/compare?from=${from}&to=${to}&prevFrom=${prevFrom}&prevTo=${prevTo}`),
-          fetch('/api/settings'),
-          fetch('/api/goals').catch(() => null),
-          fetch('/api/ai/suggestions?status=pending&limit=1').catch(() => null),
-        ])
-        const summaryData = await summaryRes.json()
-        const hourlyDataJson = await hourlyRes.json()
-        const compareData = await compareRes.json()
-        const settingsData = await settingsRes.json()
-        setSummary(summaryData)
-        setHourlyActivityData(hourlyDataJson.hourlyActivity || [])
-        setCompare(compareData)
-        setPomodoroEnabled(settingsData.pomodoro?.isEnabled || false)
-        setActiveFocusBlock(settingsData.activeFocusBlock || null)
-        if (goalsRes?.ok) {
-          const goalsData = await goalsRes.json()
-          setActiveGoals(goalsData.goals?.slice(0, 4) || [])
-        }
-        if (suggestionsRes?.ok) {
-          const suggestionsData = await suggestionsRes.json()
-          setPendingSuggestion(suggestionsData.suggestions?.[0] || null)
-        }
-      } catch (err) {
-        console.error('Failed to fetch dashboard data:', err)
-      } finally {
-        setLoading(false)
+  const refreshSummaryData = async () => {
+    setIsRefreshingStats(true)
+    try {
+      const { from, to } = getDateRange(dateRange)
+      const res = await fetch(`/api/stats/summary?from=${from}&to=${to}`)
+      const summaryData = await res.json()
+      setSummary(summaryData)
+    } catch (err) {
+      console.error('Failed to refresh summary data:', err)
+    } finally {
+      setTimeout(() => setIsRefreshingStats(false), 600)
+    }
+  }
+
+  const fetchData = async (showRefreshUi = false) => {
+    if (showRefreshUi) setIsRefreshing(true)
+    try {
+      const { from, to, prevFrom, prevTo } = getDateRange(dateRange)
+      const [summaryRes, hourlyRes, compareRes, settingsRes, goalsRes, suggestionsRes] = await Promise.all([
+        fetch(`/api/stats/summary?from=${from}&to=${to}`),
+        fetch(`/api/stats/hourly?from=${from}&to=${to}`),
+        fetch(`/api/stats/compare?from=${from}&to=${to}&prevFrom=${prevFrom}&prevTo=${prevTo}`),
+        fetch('/api/settings'),
+        fetch('/api/goals').catch(() => null),
+        fetch('/api/ai/suggestions?status=pending&limit=1').catch(() => null),
+      ])
+      const summaryData = await summaryRes.json()
+      const hourlyDataJson = await hourlyRes.json()
+      const compareData = await compareRes.json()
+      const settingsData = await settingsRes.json()
+      setSummary(summaryData)
+      setHourlyActivityData(hourlyDataJson.hourlyActivity || [])
+      setCompare(compareData)
+      setPomodoroEnabled(settingsData.pomodoro?.isEnabled || false)
+      setActiveFocusBlock(settingsData.activeFocusBlock || null)
+      if (goalsRes?.ok) {
+        const goalsData = await goalsRes.json()
+        setActiveGoals(goalsData.goals?.slice(0, 4) || [])
+      }
+      if (suggestionsRes?.ok) {
+        const suggestionsData = await suggestionsRes.json()
+        setPendingSuggestion(suggestionsData.suggestions?.[0] || null)
+      }
+    } catch (err) {
+      console.error('Failed to fetch dashboard data:', err)
+    } finally {
+      setLoading(false)
+      if (showRefreshUi) {
+        // Minimal delay for visual feedback if refresh was fast
+        setTimeout(() => setIsRefreshing(false), 600)
       }
     }
+  }
+
+  useEffect(() => {
+    setLoading(true)
     fetchData()
   }, [dateRange])
 
@@ -694,8 +727,13 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
         <div className="rounded-xl border border-gray-800 bg-gray-900/60 p-5 backdrop-blur-sm">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-semibold text-gray-100">Category Breakdown</h3>
-            <button className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-800 hover:text-gray-300 transition-colors">
-              <RefreshCw className="h-4 w-4" />
+            <button
+              onClick={refreshSummaryData}
+              disabled={isRefreshingStats}
+              className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-800 hover:text-gray-300 transition-colors disabled:opacity-50"
+              title="Refresh category breakdown"
+            >
+              <RefreshCw className={`h-4 w-4 ${isRefreshingStats ? 'animate-spin' : ''}`} />
             </button>
           </div>
           <CategoryDonut
