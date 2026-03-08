@@ -91,6 +91,34 @@ export default function AnalyticsPage({ searchParams }: { searchParams: Promise<
     if (!summary?.dailyTotals) return []
     const { from, to } = getDateRange(range)
     
+    const daysDiff = Math.ceil((new Date(to).getTime() - new Date(from).getTime()) / (1000 * 60 * 60 * 24))
+    
+    // For 30d+, aggregate by week
+    if (daysDiff >= 30) {
+      const weeklyMap = new Map<string, { totalSeconds: number; focusSeconds: number }>()
+      
+      summary.dailyTotals.forEach((d: any) => {
+        const date = new Date(d.date)
+        const weekStart = new Date(date)
+        weekStart.setDate(date.getDate() - date.getDay())
+        const weekKey = weekStart.toISOString().split('T')[0]
+        
+        if (!weeklyMap.has(weekKey)) {
+          weeklyMap.set(weekKey, { totalSeconds: 0, focusSeconds: 0 })
+        }
+        const week = weeklyMap.get(weekKey)!
+        week.totalSeconds += d.totalSeconds
+        week.focusSeconds += d.focusSeconds
+      })
+      
+      return Array.from(weeklyMap.entries()).map(([weekStart, stats]) => ({
+        date: weekStart,
+        totalSeconds: stats.totalSeconds,
+        productiveSeconds: stats.focusSeconds
+      })).sort((a, b) => a.date.localeCompare(b.date))
+    }
+    
+    // For shorter ranges, show daily
     const dates: string[] = []
     const current = new Date(from)
     const end = new Date(to)
