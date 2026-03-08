@@ -480,9 +480,9 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
   const getCompareLabel = (range: string): string => {
     switch (range) {
       case '1d': return 'vs yesterday'
-      case '7d': return 'vs last 7 days'
-      case '15d': return 'vs last 15 days'
-      case '30d': return 'vs last 30 days'
+      case '7d': return 'vs previous 7 days'
+      case '15d': return 'vs previous 15 days'
+      case '30d': return 'vs previous 30 days'
       default: return 'vs previous period'
     }
   }
