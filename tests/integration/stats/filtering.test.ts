@@ -19,13 +19,13 @@ describe('Activity Filtering Integration', () => {
 
     it('should filter out zero-duration intervals from hourly aggregation', async () => {
         const domain = 'zero-duration.com';
-        // Use a local date to match setHours(0,0,0,0) behavior in upsert.ts
+        // Use UTC to match setUTCHours(0,0,0,0) behavior in upsert.ts
         const date = new Date();
-        date.setHours(0, 0, 0, 0);
+        date.setUTCHours(0, 0, 0, 0);
 
         // 1. Insert a zero-duration interval
         const start1 = new Date(date);
-        start1.setHours(10, 0, 0, 0);
+        start1.setUTCHours(10, 0, 0, 0);
         await db.insert(activityIntervals).values({
             userId,
             domain,
@@ -36,9 +36,9 @@ describe('Activity Filtering Integration', () => {
 
         // 2. Insert a valid interval
         const start2 = new Date(date);
-        start2.setHours(11, 0, 0, 0);
+        start2.setUTCHours(11, 0, 0, 0);
         const end2 = new Date(start2);
-        end2.setSeconds(end2.getSeconds() + 10);
+        end2.setUTCSeconds(end2.getUTCSeconds() + 10);
         await db.insert(activityIntervals).values({
             userId,
             domain,
