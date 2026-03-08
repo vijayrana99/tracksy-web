@@ -89,12 +89,29 @@ export default function AnalyticsPage({ searchParams }: { searchParams: Promise<
 
   const chartData = useMemo(() => {
     if (!summary?.dailyTotals) return []
-    return summary.dailyTotals.map((d: any) => ({
-      date: d.date,
-      totalSeconds: d.totalSeconds,
-      productiveSeconds: d.focusSeconds ?? 0
-    }))
-  }, [summary])
+    const { from, to } = getDateRange(range)
+    
+    const dates: string[] = []
+    const current = new Date(from)
+    const end = new Date(to)
+    while (current <= end) {
+      dates.push(current.toISOString().split('T')[0])
+      current.setDate(current.getDate() + 1)
+    }
+    
+    const activityMap = new Map<string, { totalSeconds: number; focusSeconds: number }>(
+      summary.dailyTotals.map((d: any) => [d.date, { totalSeconds: d.totalSeconds, focusSeconds: d.focusSeconds }])
+    )
+    
+    return dates.map(date => {
+      const d = activityMap.get(date)
+      return {
+        date,
+        totalSeconds: d?.totalSeconds ?? 0,
+        productiveSeconds: d?.focusSeconds ?? 0
+      }
+    })
+  }, [summary, range])
 
   const focusEfficiency = useMemo(() => {
     if (!summary || summary.totalSeconds === 0) return 0
