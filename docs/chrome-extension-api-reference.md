@@ -50,7 +50,7 @@ Install → Register User (if new) → First Sync (migrate)  ← device auto-reg
 | Rule | Detail |
 |------|--------|
 | Device ID | Must be a stable, unique string per browser profile. Generate once with `crypto.randomUUID()` at install time and persist in `chrome.storage.local`. Never regenerate unless reinstalling. |
-| Access Token TTL | 15 minutes. Proactively refresh before expiry. |
+| Access Token TTL | Configurable via JWT_ACCESS_EXPIRES env var (default: 720m / 12h). Proactively refresh before expiry. |
 | Refresh Token TTL | 90 days. Rotate on every use. |
 | Sync Frequency | Recommended: every 5 minutes during active browsing, or on browser idle. |
 | Batch Size | Max **500** rows per `dailyActivity`, max **2000** rows per `intervals` and `pageVisits`. Rows exceeding these limits are silently truncated. Split large payloads. |

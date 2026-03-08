@@ -25,7 +25,7 @@ const token = await signAccessToken({
 
 **Algorithm**: HS256
 **Payload**: `{ userId, email }`
-**Expiry**: Configured in `config.auth.accessExpires` (default: 15m)
+**Expiry**: Configured in `config.auth.accessExpires` (default: 720m / 12 hours)
 
 ---
 

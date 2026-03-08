@@ -51,11 +51,18 @@ See [Authentication](./AUTH.md) for details.
 
 | Method | Endpoint | Description | Auth |
 |--------|----------|-------------|------|
-| GET | `/stats/summary` | Get summary stats | Yes |
-| GET | `/stats/compare` | Compare periods | Yes |
-| GET | `/stats/heatmap` | Hourly heatmap | Yes |
+| GET | `/stats/summary` | Summary stats (totals, daily totals, top sites) | Yes |
+| GET | `/stats/hourly` | Aggregated hourly activity | Yes |
+| GET | `/stats/compare` | Compare current vs previous period | Yes |
+| GET | `/stats/heatmap` | Hourly heatmap data | Yes |
 | GET | `/stats/sites` | Paginated sites list | Yes |
-| GET | `/stats/domain/[domain]` | Single domain details | Yes |
+| GET | `/stats/sites/[domain]` | Single domain details | Yes |
+| GET | `/stats/domain/[domain]` | Domain stats (alternative) | Yes |
+| GET | `/stats/weekly-rhythm` | Day of week patterns | Yes |
+| GET | `/stats/focus` | Focus blocks + daily focus data | Yes |
+| GET | `/stats/focus/deep-work` | Deep work sessions | Yes |
+| GET | `/stats/focus/context-switches` | Context switches | Yes |
+| GET | `/stats/goals` | Goal progress stats | Yes |
 | GET | `/stats/data` | Raw activity data | Yes |
 | GET | `/stats/export` | Export data (CSV) | Yes |
 | GET | `/stats/devices` | List connected devices | Yes |
@@ -76,9 +83,25 @@ See [Authentication](./AUTH.md) for details.
 |--------|----------|-------------|------|
 | GET | `/focus/blocks` | List focus blocks | Yes |
 | POST | `/focus/blocks` | Create focus block | Yes |
-| GET | `/focus/blocks/next` | Get next block | Yes |
+| GET | `/focus/blocks/next` | Get next scheduled block | Yes |
 | PATCH | `/focus/blocks/[id]` | Update block | Yes |
 | DELETE | `/focus/blocks/[id]` | Delete block | Yes |
+
+### Categories
+
+| Method | Endpoint | Description | Auth |
+|--------|----------|-------------|------|
+| GET | `/categories` | List all category assignments | Yes |
+| GET | `/categories/[domain]` | Get category for domain | Yes |
+| PUT/PATCH | `/categories/[domain]` | Update category for domain | Yes |
+
+### Annotations
+
+| Method | Endpoint | Description | Auth |
+|--------|----------|-------------|------|
+| GET | `/annotations` | List annotations | Yes |
+| GET | `/annotations/[date]` | Get annotation for date | Yes |
+| PUT/PATCH | `/annotations/[date]` | Save annotation for date | Yes |
 
 ### AI
 

@@ -21,8 +21,10 @@ Example: `postgresql://user:password@host:5432/database`
 | Variable | Type | Description |
 |----------|------|-------------|
 | `JWT_SECRET` | string | Secret key for signing JWT tokens |
-| `JWT_EXPIRES_IN` | string | Access token expiry (default: 15m) |
-| `REFRESH_TOKEN_EXPIRES` | string | Refresh token expiry (default: 90d) |
+| `JWT_ACCESS_EXPIRES` | string | Access token expiry (default: 720m / 12h) |
+| `JWT_REFRESH_EXPIRES` | string | Refresh token expiry (default: 90d) |
+
+**Duration format:** `15m` | `1h` | `24h` | `7d` | `90d`
 
 Generate a secure secret:
 ```bash
@@ -94,8 +96,8 @@ DATABASE_URL="postgresql://postgres:postgres@localhost:5432/tracksy_dev"
 
 # Auth
 JWT_SECRET="your-secure-secret-key-here"
-JWT_EXPIRES_IN="15m"
-REFRESH_TOKEN_EXPIRES="90d"
+JWT_ACCESS_EXPIRES="24h"
+JWT_REFRESH_EXPIRES="90d"
 
 # Google OAuth
 GOOGLE_CLIENT_ID="your-google-client-id"

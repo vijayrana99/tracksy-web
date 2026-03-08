@@ -195,7 +195,9 @@ function CategoryDonut({ data }: { data: Array<{ name: string; value: number; co
             ))}
           </Pie>
           <Tooltip
-            contentStyle={{ backgroundColor: '#111827', border: '1px solid #374151', borderRadius: '8px', fontSize: '12px' }}
+            contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px', fontSize: '11px' }}
+            itemStyle={{ color: '#f8fafc' }}
+            labelStyle={{ color: '#94a3b8', marginBottom: '4px' }}
             formatter={(value: number) => [formatDuration(value), '']}
           />
         </PieChart>
@@ -222,7 +224,9 @@ function ProductivityTrendChart({ data }: { data: Array<{ day: string; score: nu
         <XAxis dataKey="day" tick={{ fontSize: 10, fill: '#6b7280' }} axisLine={false} tickLine={false} />
         <YAxis domain={[40, 100]} tick={{ fontSize: 10, fill: '#6b7280' }} axisLine={false} tickLine={false} />
         <Tooltip
-          contentStyle={{ backgroundColor: '#111827', border: '1px solid #374151', borderRadius: '8px', fontSize: '12px' }}
+          contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px', fontSize: '11px' }}
+          itemStyle={{ color: '#f8fafc' }}
+          labelStyle={{ color: '#94a3b8', marginBottom: '4px' }}
           formatter={(v: number) => [`${v}%`, 'Score']}
         />
         <Line
