@@ -16,10 +16,12 @@ interface ActivityDistributionChartProps {
         date: string
         totalSeconds: number
         productiveSeconds: number
+        label?: string
     }>
+    chartLabel?: string
 }
 
-export function ActivityDistributionChart({ data }: ActivityDistributionChartProps) {
+export function ActivityDistributionChart({ data, chartLabel }: ActivityDistributionChartProps) {
     return (
         <div className="bg-gray-900 border border-gray-800 p-6 rounded-2xl w-full">
             <div className="flex items-center justify-between mb-8">
@@ -28,6 +30,9 @@ export function ActivityDistributionChart({ data }: ActivityDistributionChartPro
                     <p className="text-sm text-gray-500">Comparison of productive vs total session time</p>
                 </div>
                 <div className="flex items-center gap-4 text-xs">
+                    {chartLabel && (
+                        <span className="text-xs text-gray-500">{chartLabel}</span>
+                    )}
                     <div className="flex items-center gap-1.5">
                         <span className="w-3 h-3 rounded-sm bg-indigo-500/40"></span>
                         <span className="text-gray-400">Total Time</span>
@@ -48,7 +53,11 @@ export function ActivityDistributionChart({ data }: ActivityDistributionChartPro
                             tick={{ fontSize: 10, fill: '#6b7280' }}
                             axisLine={false}
                             tickLine={false}
-                            tickFormatter={(val) => new Date(val).toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase()}
+                            tickFormatter={(val, index) => {
+                                const item = data[index]
+                                if (item?.label) return item.label
+                                return new Date(val).toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase()
+                            }}
                         />
                         <YAxis
                             tick={{ fontSize: 10, fill: '#6b7280' }}
@@ -69,7 +78,11 @@ export function ActivityDistributionChart({ data }: ActivityDistributionChartPro
                                 formatDuration(value),
                                 name === 'totalSeconds' ? 'Total Time' : 'Productive Time'
                             ]}
-                            labelFormatter={(label) => new Date(label).toLocaleDateString(undefined, { dateStyle: 'medium' })}
+                            labelFormatter={(label) => {
+                                const item = data.find(d => d.date === label)
+                                if (item?.label) return item.label
+                                return new Date(String(label)).toLocaleDateString(undefined, { dateStyle: 'medium' })
+                            }}
                         />
                         <Bar
                             dataKey="totalSeconds"

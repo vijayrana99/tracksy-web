@@ -93,8 +93,8 @@ export default function AnalyticsPage({ searchParams }: { searchParams: Promise<
     
     const daysDiff = Math.ceil((new Date(to).getTime() - new Date(from).getTime()) / (1000 * 60 * 60 * 24))
     
-    // For 30d+, aggregate by week
-    if (daysDiff >= 30) {
+    // For >30 days, aggregate by week
+    if (daysDiff > 30) {
       const weeklyMap = new Map<string, { totalSeconds: number; focusSeconds: number }>()
       
       summary.dailyTotals.forEach((d: any) => {
@@ -114,7 +114,8 @@ export default function AnalyticsPage({ searchParams }: { searchParams: Promise<
       return Array.from(weeklyMap.entries()).map(([weekStart, stats]) => ({
         date: weekStart,
         totalSeconds: stats.totalSeconds,
-        productiveSeconds: stats.focusSeconds
+        productiveSeconds: stats.focusSeconds,
+        label: `Week of ${new Date(weekStart).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
       })).sort((a, b) => a.date.localeCompare(b.date))
     }
     
@@ -215,7 +216,14 @@ export default function AnalyticsPage({ searchParams }: { searchParams: Promise<
 
       {/* Charts Row */}
       <div className="grid grid-cols-1 gap-6">
-        <ActivityDistributionChart data={chartData} />
+        <ActivityDistributionChart 
+          data={chartData} 
+          chartLabel={(() => {
+            const { from, to } = getDateRange(range)
+            const daysDiff = Math.ceil((new Date(to).getTime() - new Date(from).getTime()) / (1000 * 60 * 60 * 24))
+            return daysDiff > 30 ? 'Weekly' : 'Daily'
+          })()}
+        />
       </div>
 
       {/* Bottom visualized row */}
