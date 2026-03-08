@@ -94,6 +94,8 @@ export async function GET(request: Request) {
       .map(([date, stats]) => ({ date, ...stats }))
       .sort((a, b) => a.date.localeCompare(b.date));
 
+    const totalFocusSeconds = dailyTotals.reduce((sum, d) => sum + d.focusSeconds, 0);
+
     const topSites = await db
       .select({
         domain: dailyActivity.domain,
@@ -114,6 +116,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       totalSeconds: Number(totals.totalSeconds) || 0,
+      focusSeconds: totalFocusSeconds,
       totalVisits: Number(totals.totalVisits) || 0,
       uniqueSites,
       dailyTotals: dailyTotals.map(d => ({

@@ -92,9 +92,31 @@ export default function AnalyticsPage({ searchParams }: { searchParams: Promise<
     return summary.dailyTotals.map((d: any) => ({
       date: d.date,
       totalSeconds: d.totalSeconds,
-      productiveSeconds: Math.round(d.totalSeconds * 0.7) // Mock productive time for now
+      productiveSeconds: d.focusSeconds ?? 0
     }))
   }, [summary])
+
+  const focusEfficiency = useMemo(() => {
+    if (!summary || summary.totalSeconds === 0) return 0
+    return Math.round((summary.focusSeconds / summary.totalSeconds) * 100)
+  }, [summary])
+
+  const focusTrendPercent = useMemo(() => {
+    if (!isComparing || !compare) return 0
+    const current = compare.current?.focusSeconds ?? 0
+    const previous = compare.previous?.focusSeconds ?? 0
+    if (previous === 0) return current > 0 ? 100 : 0
+    return Math.round(((current - previous) / previous) * 100 * 10) / 10
+  }, [compare, isComparing])
+
+  const getDaysInRange = (rangeValue: string) => {
+    switch (rangeValue) {
+      case '7d': return 7
+      case '15d': return 15
+      case '30d': return 30
+      default: return 1
+    }
+  }
 
   if (loading) {
     return (
@@ -131,9 +153,12 @@ export default function AnalyticsPage({ searchParams }: { searchParams: Promise<
         />
         <KpiCard
           label="Productive Time"
-          value={formatDuration(Math.round((summary?.totalSeconds || 0) * 0.68))}
-          subValue="68% focus efficiency score"
-          trend={isComparing ? { value: 8.1, positive: true } : undefined}
+          value={formatDuration(summary?.focusSeconds ?? 0)}
+          subValue={`${focusEfficiency}% focus efficiency score`}
+          trend={isComparing && compare ? {
+            value: Math.abs(focusTrendPercent),
+            positive: focusTrendPercent >= 0
+          } : undefined}
         />
         <KpiCard
           label="Daily Average"
