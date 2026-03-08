@@ -51,9 +51,17 @@ export async function POST(req: NextRequest) {
 
         const [block] = await db.insert(focusBlocks).values({
             userId,
-            ...validated,
+            label: validated.label,
+            status: validated.status,
             scheduledStart: new Date(validated.scheduledStart),
             scheduledEnd: new Date(validated.scheduledEnd),
+            actualStart: validated.actualStart ? new Date(validated.actualStart) : undefined,
+            actualEnd: validated.actualEnd ? new Date(validated.actualEnd) : undefined,
+            recurrence: validated.recurrence,
+            recurrenceDayOfWeek: validated.recurrenceDayOfWeek,
+            blockedCategories: validated.blockedCategories,
+            blockedDomains: validated.blockedDomains,
+            enabled: validated.enabled,
         }).returning()
 
         return NextResponse.json({ block }, { status: 201 })

@@ -137,7 +137,14 @@ export async function POST(request: Request) {
       const settingsInput: Parameters<typeof syncSettings>[1] = {};
 
       if (settings.preferences) {
-        settingsInput.preferences = settings.preferences;
+        const prefs = settings.preferences;
+        const filtered: typeof settingsInput.preferences = {};
+        for (const [key, value] of Object.entries(prefs)) {
+          if (value !== null) {
+            (filtered as Record<string, unknown>)[key] = value;
+          }
+        }
+        settingsInput.preferences = filtered;
       }
 
       if (settings.blocked) {

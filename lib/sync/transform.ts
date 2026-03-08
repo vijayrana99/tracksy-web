@@ -44,15 +44,15 @@ export interface SyncSettingsInput {
 
 export interface RawSettingsInput {
   preferences?: {
-    nightMode?: boolean;
-    viewTimeInBadge?: boolean;
-    inactivityIntervalS?: number;
-    dailyNotificationEnabled?: boolean;
-    dailyNotificationTimeMs?: number;
-    allowBlockDeferral?: boolean;
-    showChangelog?: boolean;
-    installDate?: Date;
-    timezone?: string;
+    nightMode?: boolean | null;
+    viewTimeInBadge?: boolean | null;
+    inactivityIntervalS?: number | null;
+    dailyNotificationEnabled?: boolean | null;
+    dailyNotificationTimeMs?: number | null;
+    allowBlockDeferral?: boolean | null;
+    showChangelog?: boolean | null;
+    installDate?: Date | null;
+    timezone?: string | null;
   };
   blocked?: Array<{ domain: string }>;
   restrictions?: Array<{ domain: string; limitSeconds: number }>;
@@ -70,14 +70,21 @@ export interface RawSettingsInput {
     soundAfterWork?: boolean;
     soundAfterRest?: boolean;
     soundAfterFinish?: boolean;
-  };
+  } | null;
 }
 
 export function transformSettingsInput(raw: RawSettingsInput): SyncSettingsInput {
   const transformed: SyncSettingsInput = {};
 
   if (raw.preferences) {
-    transformed.preferences = raw.preferences;
+    const prefs = raw.preferences;
+    const filtered: typeof transformed.preferences = {};
+    for (const [key, value] of Object.entries(prefs)) {
+      if (value !== null && value !== undefined) {
+        (filtered as Record<string, unknown>)[key] = value;
+      }
+    }
+    transformed.preferences = filtered;
   }
 
   if (raw.blocked) {
