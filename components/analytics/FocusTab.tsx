@@ -116,6 +116,14 @@ function SwitchTooltip({ active, payload, label }: any) {
 
 // ─── Deep Work Timeline ───────────────────────────────────────────────────────
 
+function toLocalTime(iso: string) {
+    if (!iso) return '00:00'
+    const date = new Date(iso)
+    const h = date.getHours().toString().padStart(2, '0')
+    const m = date.getMinutes().toString().padStart(2, '0')
+    return `${h}:${m}`
+}
+
 function DeepWorkTimeline({ days }: { days: any[] }) {
     const hourToX = (h: number) => ((h - 7) / 16) * 100
     return (
@@ -134,15 +142,17 @@ function DeepWorkTimeline({ days }: { days: any[] }) {
                                 <span className="text-[9px] text-gray-700 font-bold">no deep work</span>
                             </div>
                         ) : day.blocks.map((block: any, j: number) => {
-                            const [h, m] = block.start.split(':').map(Number)
-                            const [eh, em] = block.end.split(':').map(Number)
+                            const startTime = toLocalTime(block.start)
+                            const endTime = toLocalTime(block.end)
+                            const [h, m] = startTime.split(':').map(Number)
+                            const [eh, em] = endTime.split(':').map(Number)
                             const startDec = h + m / 60
                             const endDec = eh + em / 60
                             const left = hourToX(startDec)
                             const width = hourToX(endDec) - left
                             const color = domainColor(block.label || 'Deep Work')
                             return (
-                                <div key={j} title={`${block.label || 'Deep Work'} ${block.start}–${block.end}`}
+                                <div key={j} title={`${block.label || 'Deep Work'} ${startTime}–${endTime}`}
                                     className="absolute top-0.5 bottom-0.5 rounded-sm cursor-pointer transition-opacity hover:opacity-80"
                                     style={{ left: `${left}%`, width: `${Math.max(width, 1.5)}%`, background: color, opacity: 0.85 }}
                                 />
@@ -358,7 +368,7 @@ export function FocusTab({ summary: overviewSummary }: FocusTabProps) {
                                         <div className="w-full bg-gray-800 h-1 rounded-full">
                                             <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, background: color }} />
                                         </div>
-                                        <p className="text-[9px] text-gray-600 mt-1">{block.date} · {block.start}–{block.end}</p>
+                                        <p className="text-[9px] text-gray-600 mt-1">{block.date} · {toLocalTime(block.start)}–{toLocalTime(block.end)}</p>
                                     </div>
                                 </div>
                             )

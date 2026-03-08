@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { db } from '@/lib/db/client';
-import { config } from '@/lib/config';
+import { config, parseDurationToSeconds } from '@/lib/config';
 import { signAccessToken, signRefreshToken, hashToken } from '@/lib/auth/jwt';
 import { validators } from '@/lib/validators';
 import { authRateLimit } from '@/lib/rate-limit';
@@ -123,13 +123,13 @@ export async function POST(request: Request) {
       emailVerified: !!user.emailVerified,
     })
 
-    // Access token cookie — short-lived, matches JWT expiry (default 15m)
+    // Access token cookie — short-lived, matches JWT expiry
     response.cookies.set('access_token', accessToken, {
       httpOnly: true,
       secure: isProduction,
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 15, // 15 minutes in seconds
+      maxAge: parseDurationToSeconds(config.auth.accessExpires),
     })
 
     // Refresh token cookie — long-lived (default 90d)

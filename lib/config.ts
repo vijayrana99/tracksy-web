@@ -25,6 +25,22 @@ function num(key: string, fallback: number): number {
   return n
 }
 
+export function parseDurationToSeconds(duration: string): number {
+  const match = duration.match(/^(\d+)([smhd])$/)
+  if (!match) {
+    throw new Error(`[config] Invalid duration format: ${duration}. Use format like "15m", "2h", "1d"`)
+  }
+  const value = parseInt(match[1], 10)
+  const unit = match[2]
+  switch (unit) {
+    case 's': return value
+    case 'm': return value * 60
+    case 'h': return value * 60 * 60
+    case 'd': return value * 60 * 60 * 24
+    default: return value
+  }
+}
+
 export const config = {
   app: {
     name: optional('APP_NAME', 'Tracksy'),

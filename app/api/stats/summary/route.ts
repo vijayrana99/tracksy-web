@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { requireAuth } from '@/lib/auth/middleware';
-import { dailyActivity, trackedSites, users } from '@/lib/db/schema';
+import { dailyActivity, trackedSites, users, userPreferences } from '@/lib/db/schema';
 import { eq, and, gte, lte, sql, desc } from 'drizzle-orm';
 
 export async function GET(request: Request) {
@@ -20,8 +20,12 @@ export async function GET(request: Request) {
       );
     }
 
+    const [prefs] = await db.select().from(userPreferences).where(eq(userPreferences.userId, userId)).limit(1);
+    const userTz = prefs?.timezone || 'UTC';
+
     const fromDate = new Date(from);
     const toDate = new Date(to);
+    if (to.length <= 10) toDate.setHours(23, 59, 59, 999);
 
     const [totals] = await db
       .select({
@@ -49,11 +53,12 @@ export async function GET(request: Request) {
       );
     const uniqueSites = new Set(uniqueDomains.map(d => d.domain)).size;
 
-    const dailyTotals = await db
+    const tzDate = sql`DATE(${dailyActivity.date} AT TIME ZONE 'UTC' AT TIME ZONE ${userTz})`;
+    const dailyTotalsRaw = await db
       .select({
-        date: sql`DATE(${dailyActivity.date})`.as('date'),
-        totalSeconds: sql`SUM(${dailyActivity.timeSeconds})`.as('total_seconds'),
-        totalVisits: sql`SUM(${dailyActivity.visitCount})`.as('total_visits'),
+        date: tzDate,
+        timeSeconds: dailyActivity.timeSeconds,
+        visitCount: dailyActivity.visitCount,
       })
       .from(dailyActivity)
       .where(
@@ -62,9 +67,19 @@ export async function GET(request: Request) {
           gte(dailyActivity.date, fromDate),
           lte(dailyActivity.date, toDate)
         )
-      )
-      .groupBy(sql`DATE(${dailyActivity.date})`)
-      .orderBy(sql`DATE(${dailyActivity.date})`);
+      );
+
+    const dailyMap = new Map<string, { totalSeconds: number; totalVisits: number }>();
+    dailyTotalsRaw.forEach(row => {
+      const d = row.date instanceof Date ? row.date.toISOString().split('T')[0] : String(row.date);
+      if (!dailyMap.has(d)) dailyMap.set(d, { totalSeconds: 0, totalVisits: 0 });
+      const stats = dailyMap.get(d)!;
+      stats.totalSeconds += Number(row.timeSeconds) || 0;
+      stats.totalVisits += Number(row.visitCount) || 0;
+    });
+    const dailyTotals = Array.from(dailyMap.entries())
+      .map(([date, stats]) => ({ date, ...stats }))
+      .sort((a, b) => a.date.localeCompare(b.date));
 
     const topSites = await db
       .select({
@@ -89,9 +104,9 @@ export async function GET(request: Request) {
       totalVisits: Number(totals.totalVisits) || 0,
       uniqueSites,
       dailyTotals: dailyTotals.map(d => ({
-        date: d.date instanceof Date ? d.date.toISOString().split('T')[0] : d.date,
-        totalSeconds: Number(d.totalSeconds),
-        totalVisits: Number(d.totalVisits),
+        date: d.date,
+        totalSeconds: d.totalSeconds,
+        totalVisits: d.totalVisits,
       })),
       topSites: topSites.map(s => ({
         domain: s.domain,

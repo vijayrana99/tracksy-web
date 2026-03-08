@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { requireAuth } from '@/lib/auth/middleware';
-import { dailyActivity } from '@/lib/db/schema';
+import { dailyActivity, userPreferences } from '@/lib/db/schema';
 import { eq, and, gte, lte, sql } from 'drizzle-orm';
 
 export async function GET(request: Request) {
@@ -24,8 +24,10 @@ export async function GET(request: Request) {
 
     const fromDate = new Date(from);
     const toDate = new Date(to);
+    if (to.length <= 10) toDate.setHours(23, 59, 59, 999);
     const prevFromDate = new Date(prevFrom);
     const prevToDate = new Date(prevTo);
+    if (prevTo.length <= 10) prevToDate.setHours(23, 59, 59, 999);
 
     const [current] = await db
       .select({

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { requireAuth } from '@/lib/auth/middleware';
-import { focusBlocks, pomodoroSessions, hourlyActivity, dailyActivity } from '@/lib/db/schema';
+import { focusBlocks, pomodoroSessions, hourlyActivity, dailyActivity, userPreferences } from '@/lib/db/schema';
 import { eq, and, gte, lte, sql, desc, asc } from 'drizzle-orm';
 import { getCategoryForDomain } from '@/lib/utils/categories';
 
@@ -21,8 +21,12 @@ export async function GET(request: Request) {
             );
         }
 
+        const [prefs] = await db.select().from(userPreferences).where(eq(userPreferences.userId, userId)).limit(1);
+        const userTz = prefs?.timezone || 'UTC';
         const fromDate = new Date(from);
         const toDate = new Date(to);
+        // Ensure toDate includes the full end day
+        if (to.length <= 10) toDate.setHours(23, 59, 59, 999);
 
         // 1. Focus Blocks (Deep Work Timeline)
         const blocks = await db
@@ -38,10 +42,10 @@ export async function GET(request: Request) {
             .orderBy(desc(focusBlocks.actualStart));
 
         // 2. Daily Focus/Distraction (Stacked Area Chart)
-        // We'll approximate this from dailyActivity categories
+        // Adjust aggregation to user's timezone
         const dailyData = await db
             .select({
-                date: sql`DATE(${dailyActivity.date})`.as('date'),
+                date: sql`DATE(${dailyActivity.date} AT TIME ZONE 'UTC' AT TIME ZONE ${userTz})`.as('date'),
                 domain: dailyActivity.domain,
                 timeSeconds: dailyActivity.timeSeconds,
             })
@@ -132,8 +136,8 @@ export async function GET(request: Request) {
                 id: b.id,
                 label: b.label,
                 date: b.actualStart?.toISOString().split('T')[0],
-                start: b.actualStart?.toISOString().split('T')[1].substring(0, 5),
-                end: b.actualEnd?.toISOString().split('T')[1].substring(0, 5),
+                start: b.actualStart?.toISOString(), // Full ISO string
+                end: b.actualEnd?.toISOString(),     // Full ISO string
                 durationSeconds: b.actualEnd && b.actualStart ? (b.actualEnd.getTime() - b.actualStart.getTime()) / 1000 : 0,
                 adherenceScore: b.adherenceScore
             })),

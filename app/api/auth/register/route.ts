@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { db } from '@/lib/db/client';
-import { config } from '@/lib/config';
+import { config, parseDurationToSeconds } from '@/lib/config';
 import { signAccessToken, signRefreshToken, hashToken } from '@/lib/auth/jwt';
 import { validators } from '@/lib/validators';
 import {
@@ -170,7 +170,7 @@ export async function POST(request: Request) {
       secure: isProduction,
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 15,
+      maxAge: parseDurationToSeconds(config.auth.accessExpires),
     })
 
     response.cookies.set('refresh_token', refreshToken, {

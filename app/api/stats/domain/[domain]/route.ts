@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { requireAuth } from '@/lib/auth/middleware';
-import { dailyActivity, trackedSites, siteCategories, activityIntervals } from '@/lib/db/schema';
+import { dailyActivity, trackedSites, siteCategories, activityIntervals, userPreferences } from '@/lib/db/schema';
 import { eq, and, gte, lte, sql } from 'drizzle-orm';
 
 export async function GET(
@@ -55,16 +55,20 @@ export async function GET(
       lastSeen: site.lastSeen.toISOString(),
     };
 
+    const [prefs] = await db.select().from(userPreferences).where(eq(userPreferences.userId, userId)).limit(1);
+    const userTz = prefs?.timezone || 'UTC';
+
     let dailyData: Array<{ date: unknown; totalSeconds: unknown; totalVisits: unknown }> = [];
     let intervalsData: Array<{ startedAt: Date; endedAt: Date }> = [];
 
     if (from && to) {
       const fromDate = new Date(from);
       const toDate = new Date(to);
+      if (to.length <= 10) toDate.setHours(23, 59, 59, 999);
 
       dailyData = await db
         .select({
-          date: sql`DATE(${dailyActivity.date})`.as('date'),
+          date: sql`DATE(${dailyActivity.date} AT TIME ZONE 'UTC' AT TIME ZONE ${userTz})`.as('date'),
           totalSeconds: sql`SUM(${dailyActivity.timeSeconds})`.as('total_seconds'),
           totalVisits: sql`SUM(${dailyActivity.visitCount})`.as('total_visits'),
         })
@@ -77,8 +81,8 @@ export async function GET(
             lte(dailyActivity.date, toDate)
           )
         )
-        .groupBy(sql`DATE(${dailyActivity.date})`)
-        .orderBy(sql`DATE(${dailyActivity.date})`);
+        .groupBy(sql`DATE(${dailyActivity.date} AT TIME ZONE 'UTC' AT TIME ZONE ${userTz})`)
+        .orderBy(sql`DATE(${dailyActivity.date} AT TIME ZONE 'UTC' AT TIME ZONE ${userTz})`);
 
       intervalsData = await db
         .select({

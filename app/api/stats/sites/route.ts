@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { requireAuth } from '@/lib/auth/middleware';
-import { trackedSites, dailyActivity } from '@/lib/db/schema';
+import { trackedSites, dailyActivity, userPreferences } from '@/lib/db/schema';
 import { eq, and, desc, asc, like, sql, gte, lte } from 'drizzle-orm';
 
 export async function GET(request: Request) {
@@ -19,12 +19,16 @@ export async function GET(request: Request) {
 
     const offset = (page - 1) * limit;
 
+    const [prefs] = await db.select().from(userPreferences).where(eq(userPreferences.userId, userId)).limit(1);
+    const userTz = prefs?.timezone || 'UTC';
+
     let sites;
     let total;
 
     if (from && to) {
       const fromDate = new Date(from);
       const toDate = new Date(to);
+      if (to.length <= 10) toDate.setHours(23, 59, 59, 999);
 
       const whereConditions = [
         eq(dailyActivity.userId, userId),
@@ -60,8 +64,8 @@ export async function GET(request: Request) {
           domain: dailyActivity.domain,
           totalSeconds: sql`SUM(${dailyActivity.timeSeconds})`.as('total_seconds'),
           totalVisits: sql`SUM(${dailyActivity.visitCount})`.as('total_visits'),
-          firstSeen: sql`MIN(${dailyActivity.date})`.as('first_seen'),
-          lastSeen: sql`MAX(${dailyActivity.date})`.as('last_seen'),
+          firstSeen: sql`MIN(${dailyActivity.date} AT TIME ZONE 'UTC' AT TIME ZONE ${userTz})`.as('first_seen'),
+          lastSeen: sql`MAX(${dailyActivity.date} AT TIME ZONE 'UTC' AT TIME ZONE ${userTz})`.as('last_seen'),
         })
         .from(dailyActivity)
         .where(and(...whereConditions))
