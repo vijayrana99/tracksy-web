@@ -3,6 +3,7 @@ import { db } from '@/lib/db/client';
 import { requireAuth } from '@/lib/auth/middleware';
 import { dailyActivity, trackedSites, users, userPreferences } from '@/lib/db/schema';
 import { eq, and, gte, lte, sql, desc } from 'drizzle-orm';
+import { getCategoryForDomain } from '@/lib/utils/categories';
 
 export async function GET(request: Request) {
   try {
@@ -57,6 +58,7 @@ export async function GET(request: Request) {
     const dailyTotalsRaw = await db
       .select({
         date: tzDate,
+        domain: dailyActivity.domain,
         timeSeconds: dailyActivity.timeSeconds,
         visitCount: dailyActivity.visitCount,
       })
@@ -69,14 +71,25 @@ export async function GET(request: Request) {
         )
       );
 
-    const dailyMap = new Map<string, { totalSeconds: number; totalVisits: number }>();
+    const dailyMap = new Map<string, { totalSeconds: number; focusSeconds: number; distractionSeconds: number; visitCount: number }>();
     dailyTotalsRaw.forEach(row => {
       const d = row.date instanceof Date ? row.date.toISOString().split('T')[0] : String(row.date);
-      if (!dailyMap.has(d)) dailyMap.set(d, { totalSeconds: 0, totalVisits: 0 });
+      if (!dailyMap.has(d)) dailyMap.set(d, { totalSeconds: 0, focusSeconds: 0, distractionSeconds: 0, visitCount: 0 });
       const stats = dailyMap.get(d)!;
-      stats.totalSeconds += Number(row.timeSeconds) || 0;
-      stats.totalVisits += Number(row.visitCount) || 0;
+
+      const category = getCategoryForDomain(row.domain || '');
+      const seconds = Number(row.timeSeconds) || 0;
+
+      stats.totalSeconds += seconds;
+      stats.visitCount += Number(row.visitCount) || 0;
+
+      if (category === 'Work' || category === 'Education') {
+        stats.focusSeconds += seconds;
+      } else if (category === 'Entertainment' || category === 'Social') {
+        stats.distractionSeconds += seconds;
+      }
     });
+
     const dailyTotals = Array.from(dailyMap.entries())
       .map(([date, stats]) => ({ date, ...stats }))
       .sort((a, b) => a.date.localeCompare(b.date));
@@ -106,7 +119,9 @@ export async function GET(request: Request) {
       dailyTotals: dailyTotals.map(d => ({
         date: d.date,
         totalSeconds: d.totalSeconds,
-        totalVisits: d.totalVisits,
+        focusSeconds: d.focusSeconds,
+        distractionSeconds: d.distractionSeconds,
+        visitCount: d.visitCount,
       })),
       topSites: topSites.map(s => ({
         domain: s.domain,

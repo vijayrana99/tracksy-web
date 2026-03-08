@@ -3,7 +3,44 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { formatDuration } from '@/lib/utils/time'
 import { getCategoryForDomain } from '@/lib/utils/categories'
-import { getDateRange, getDefaultDateRange } from '@/lib/utils/date-range'
+import { getDateRange, getDefaultDateRange, parseRangeValue } from '@/lib/utils/date-range'
+
+function getTrendLabel(rangeValue: string): string {
+  const parsed = parseRangeValue(rangeValue)
+  const value = parsed.value || '1d'
+  const labels: Record<string, string> = {
+    '1d': '7-Day Trend',
+    '7d': '7-Day Trend',
+    '15d': '15-Day Trend',
+    '30d': 'Monthly Trend',
+  }
+  return labels[value] || 'Trend'
+}
+
+function aggregateToWeekly(data: Array<{ date: string; focusSeconds: number; totalSeconds: number }>) {
+  const weeklyMap = new Map<string, { focusSeconds: number; totalSeconds: number; days: number }>()
+  
+  data.forEach(item => {
+    const date = new Date(item.date)
+    const weekStart = new Date(date)
+    weekStart.setDate(date.getDate() - date.getDay())
+    const weekKey = weekStart.toISOString().split('T')[0]
+    
+    if (!weeklyMap.has(weekKey)) {
+      weeklyMap.set(weekKey, { focusSeconds: 0, totalSeconds: 0, days: 0 })
+    }
+    const week = weeklyMap.get(weekKey)!
+    week.focusSeconds += item.focusSeconds
+    week.totalSeconds += item.totalSeconds
+    week.days += 1
+  })
+  
+  return Array.from(weeklyMap.entries()).map(([weekStart, stats]) => ({
+    day: `Week of ${new Date(weekStart).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`,
+    hours: Math.round((stats.focusSeconds / 3600) * 10) / 10,
+    score: Math.round((stats.focusSeconds / (stats.totalSeconds || 1)) * 100),
+  }))
+}
 import {
   Shield, Target, X, TrendingUp, TrendingDown, MoreHorizontal, RefreshCw,
   Lightbulb, Droplets, Brain, Zap, Calendar, CheckCircle2, Play, RotateCcw, Pause,
@@ -289,10 +326,10 @@ function WeeklyFocusChart({ data }: { data: Array<{ day: string; hours: number }
 
 // ─── WeeklyConsistencyGrid ──────────────────────────────────────────────────────
 
-function WeeklyConsistencyGrid() {
+function WeeklyConsistencyGrid({ days }: { days: Array<{ date: string; active: boolean }> }) {
   return (
     <div className="flex items-end gap-2">
-      {MOCK_CONSISTENCY.map((item, i) => (
+      {days.map((item, i) => (
         <div key={i} className="flex flex-1 flex-col items-center gap-1.5">
           <div
             className={`w-full rounded-md transition-all ${item.active
@@ -300,7 +337,9 @@ function WeeklyConsistencyGrid() {
               : 'h-8 bg-gray-800'
               }`}
           />
-          <span className="text-[10px] text-gray-600">{item.day}</span>
+          <span className="text-[10px] text-gray-600">
+            {new Date(item.date).toLocaleDateString('en-US', { weekday: 'narrow' })}
+          </span>
         </div>
       ))}
     </div>
@@ -475,7 +514,13 @@ interface SummaryData {
   totalSeconds: number
   totalVisits: number
   uniqueSites: number
-  dailyTotals: Array<{ date: string; totalSeconds: number; totalVisits: number }>
+  dailyTotals: Array<{
+    date: string;
+    totalSeconds: number;
+    focusSeconds: number;
+    distractionSeconds: number;
+    visitCount: number
+  }>
   topSites: Array<{ domain: string; totalSeconds: number; totalVisits: number }>
 }
 
@@ -536,7 +581,14 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
   const refreshSummaryData = async () => {
     setIsRefreshingStats(true)
     try {
-      const { from, to } = getDateRange(dateRange)
+      let { from, to } = getDateRange(dateRange)
+      // If 1d, fetch last 7 days for trend context
+      if (dateRange === '1d') {
+        const d = new Date()
+        d.setUTCHours(0, 0, 0, 0)
+        d.setUTCDate(d.getUTCDate() - 6)
+        from = d.toISOString()
+      }
       const res = await fetch(`/api/stats/summary?from=${from}&to=${to}`)
       const summaryData = await res.json()
       setSummary(summaryData)
@@ -550,9 +602,20 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
   const fetchData = async (showRefreshUi = false) => {
     if (showRefreshUi) setIsRefreshing(true)
     try {
-      const { from, to, prevFrom, prevTo } = getDateRange(dateRange)
+      let { from, to, prevFrom, prevTo } = getDateRange(dateRange)
+
+      // If 1d, fetch last 7 days for trend context
+      const fetchFrom = dateRange === '1d'
+        ? (() => {
+          const d = new Date()
+          d.setUTCHours(0, 0, 0, 0)
+          d.setUTCDate(d.getUTCDate() - 6)
+          return d.toISOString()
+        })()
+        : from
+
       const [summaryRes, hourlyRes, compareRes, settingsRes, goalsRes, suggestionsRes] = await Promise.all([
-        fetch(`/api/stats/summary?from=${from}&to=${to}`),
+        fetch(`/api/stats/summary?from=${fetchFrom}&to=${to}`),
         fetch(`/api/stats/hourly?from=${from}&to=${to}`),
         fetch(`/api/stats/compare?from=${from}&to=${to}&prevFrom=${prevFrom}&prevTo=${prevTo}`),
         fetch('/api/settings'),
@@ -610,6 +673,55 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
 
   const timeChange = compare?.delta?.totalSeconds
   const timeChangePercent = compare?.delta?.totalSecondsPercent
+
+  const productivityTrendData = useMemo(() => {
+    if (!summary?.dailyTotals?.length) return []
+    const data = summary.dailyTotals.map(d => ({
+      date: d.date,
+      focusSeconds: d.focusSeconds,
+      totalSeconds: d.totalSeconds
+    }))
+    if (dateRange === '30d') {
+      return aggregateToWeekly(data)
+    }
+    return data.map(d => {
+      const total = d.totalSeconds || 1
+      const score = Math.round((d.focusSeconds / total) * 100)
+      return {
+        day: new Date(d.date).toLocaleDateString('en-US', { weekday: 'short' }),
+        score: Math.max(0, Math.min(100, score))
+      }
+    })
+  }, [summary, dateRange])
+
+  const weeklyFocusData = useMemo(() => {
+    if (!summary?.dailyTotals?.length) return []
+    const data = summary.dailyTotals.map(d => ({
+      date: d.date,
+      focusSeconds: d.focusSeconds,
+      totalSeconds: d.totalSeconds
+    }))
+    if (dateRange === '30d') {
+      return aggregateToWeekly(data)
+    }
+    return data.map(d => ({
+      day: new Date(d.date).toLocaleDateString('en-US', { weekday: 'short' }),
+      hours: Math.round((d.focusSeconds / 3600) * 10) / 10
+    }))
+  }, [summary, dateRange])
+
+  const consistencyData = useMemo(() => {
+    if (!summary?.dailyTotals?.length) return []
+    // Use last 7 days of dailyTotals
+    return summary.dailyTotals.slice(-7).map(d => ({
+      date: d.date,
+      active: d.totalSeconds > 60 // Active if more than 1 minute
+    }))
+  }, [summary])
+
+  const activeDaysCount = useMemo(() => {
+    return consistencyData.filter(d => d.active).length
+  }, [consistencyData])
 
   const goalRate = useMemo(() => {
     if (!activeGoals.length) return null
@@ -750,10 +862,10 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
             <h3 className="text-sm font-semibold text-gray-100">Productivity Trend</h3>
             <span className="flex items-center gap-1.5 text-xs text-gray-500">
               <span className="h-2 w-2 rounded-full bg-green-400" />
-              7-Day Avg
+              {getTrendLabel(dateRange)}
             </span>
           </div>
-          <ProductivityTrendChart data={MOCK_PRODUCTIVITY} />
+          <ProductivityTrendChart data={productivityTrendData} />
         </div>
       </div>
 
@@ -764,10 +876,10 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
             <h3 className="text-sm font-semibold text-gray-100">Weekly Focus Trend</h3>
             <span className="flex items-center gap-1.5 text-xs text-gray-500">
               <span className="h-2 w-2 rounded-full bg-indigo-400" />
-              Focus Hours
+              {dateRange === '30d' ? 'Weekly Avg' : 'Focus Hours'}
             </span>
           </div>
-          <WeeklyFocusChart data={MOCK_WEEKLY_FOCUS} />
+          <WeeklyFocusChart data={weeklyFocusData} />
         </div>
         <div className="rounded-xl border border-gray-800 bg-gray-900/60 p-5 lg:col-span-2 backdrop-blur-sm">
           <div className="flex items-center justify-between mb-4">
@@ -890,10 +1002,10 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
             </div>
             <h3 className="text-sm font-semibold text-gray-100">Weekly Consistency</h3>
           </div>
-          <WeeklyConsistencyGrid />
+          <WeeklyConsistencyGrid days={consistencyData} />
           <div className="mt-3 flex items-center justify-between">
-            <span className="text-xs text-gray-500">This week</span>
-            <span className="text-xs font-semibold text-emerald-400">5 / 7 days active</span>
+            <span className="text-xs text-gray-500">Last 7 days</span>
+            <span className="text-xs font-semibold text-emerald-400">{activeDaysCount} / 7 days active</span>
           </div>
         </div>
       </div>
@@ -955,33 +1067,3 @@ const CATEGORY_COLORS: Record<string, string> = {
   Health: '#ef4444',
   Other: '#6b7280',
 }
-
-const MOCK_PRODUCTIVITY = [
-  { day: 'Mon', score: 72 },
-  { day: 'Tue', score: 85 },
-  { day: 'Wed', score: 64 },
-  { day: 'Thu', score: 91 },
-  { day: 'Fri', score: 78 },
-  { day: 'Sat', score: 45 },
-  { day: 'Sun', score: 32 },
-]
-
-const MOCK_WEEKLY_FOCUS = [
-  { day: 'Mon', hours: 4.2 },
-  { day: 'Tue', hours: 5.8 },
-  { day: 'Wed', hours: 3.5 },
-  { day: 'Thu', hours: 6.7 },
-  { day: 'Fri', hours: 4.9 },
-  { day: 'Sat', hours: 1.2 },
-  { day: 'Sun', hours: 0.8 },
-]
-
-const MOCK_CONSISTENCY = [
-  { day: 'M', active: true },
-  { day: 'T', active: true },
-  { day: 'W', active: false },
-  { day: 'T', active: true },
-  { day: 'F', active: true },
-  { day: 'S', active: true },
-  { day: 'S', active: false },
-]
