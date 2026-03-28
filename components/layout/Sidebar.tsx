@@ -12,14 +12,7 @@ interface NavItem {
   subItems?: { label: string; href: string }[]
 }
 
-interface SidebarProps {
-  user?: {
-    email: string
-    name?: string
-    avatarUrl?: string
-  }
-  onLogout?: () => void
-}
+type SidebarProps = Record<string, never>
 
 const navItems: NavItem[] = [
   { label: 'Dashboard', href: '/dashboard' },
@@ -44,7 +37,7 @@ const navItems: NavItem[] = [
   { label: 'Account', href: '/account' },
 ]
 
-export function Sidebar({ user, onLogout }: SidebarProps) {
+export function Sidebar(_props: SidebarProps) {
   const pathname = usePathname()
   const [settingsOpen, setSettingsOpen] = useState(false)
 
@@ -110,32 +103,6 @@ export function Sidebar({ user, onLogout }: SidebarProps) {
           </div>
         ))}
       </nav>
-
-      <div className="border-t border-gray-800 p-3">
-        <div className="flex items-center gap-3 px-2 py-2">
-          {user?.avatarUrl ? (
-            <img src={user.avatarUrl} alt="" className="h-9 w-9 rounded-full" />
-          ) : (
-            <div className="h-9 w-9 rounded-full bg-gray-700 flex items-center justify-center">
-              <span className="text-sm font-medium text-gray-300">
-                {user?.name?.[0]?.toUpperCase() || user?.email?.[0]?.toUpperCase() || 'U'}
-              </span>
-            </div>
-          )}
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-gray-200 truncate">
-              {user?.name || 'User'}
-            </p>
-            <p className="text-xs text-gray-500 truncate">{user?.email}</p>
-          </div>
-        </div>
-        <button
-          onClick={onLogout}
-          className="mt-2 w-full rounded-lg px-3 py-2 text-sm text-gray-400 hover:bg-gray-800 hover:text-gray-100 transition-colors text-left"
-        >
-          Logout
-        </button>
-      </div>
     </aside>
   )
 }

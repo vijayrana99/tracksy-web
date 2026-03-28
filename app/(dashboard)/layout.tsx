@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { SuggestionNudge } from '@/components/ai/SuggestionNudge'
 import { useAuth } from '@/components/providers/AuthProvider'
 import { DateRangePicker } from '@/components/layout/DateRangePicker'
+import { UserMenu } from '@/components/layout/UserMenu'
 import {
   LayoutDashboard,
   BarChart2,
@@ -164,42 +165,6 @@ function DashboardLayoutContent({
           ))}
         </nav>
 
-        <div className="border-t border-gray-800 p-3">
-          {loading ? (
-            <div className="flex items-center gap-3 px-2 py-2">
-              <div className="h-9 w-9 rounded-full bg-gray-700 animate-pulse" />
-              <div className="flex-1 min-w-0">
-                <div className="h-4 w-24 bg-gray-700 rounded animate-pulse" />
-                <div className="h-3 w-16 bg-gray-700 rounded mt-1 animate-pulse" />
-              </div>
-            </div>
-          ) : user ? (
-            <div className="flex items-center gap-3 px-2 py-2">
-              <div className="h-9 w-9 rounded-full bg-gray-700 flex items-center justify-center">
-                {user.avatarUrl ? (
-                  <img src={user.avatarUrl} alt="" className="h-9 w-9 rounded-full" />
-                ) : (
-                  <span className="text-sm font-medium text-gray-300">
-                    {user.fullName?.charAt(0) || user.email.charAt(0).toUpperCase()}
-                  </span>
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-200 truncate">
-                  {user.fullName || user.email}
-                </p>
-                <p className="text-xs text-gray-500 truncate">{user.email}</p>
-              </div>
-            </div>
-          ) : null}
-          <button
-            onClick={handleLogout}
-            className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-gray-400 hover:bg-gray-800 hover:text-gray-100 transition-colors text-left"
-          >
-            <LogOut className="h-4 w-4 shrink-0" />
-            Logout
-          </button>
-        </div>
       </aside>
 
       <div className="flex-1 pl-60">
@@ -214,6 +179,9 @@ function DashboardLayoutContent({
 
           <div className="flex items-center gap-4">
             <DateRangePicker value={dateRange} onChange={handleDateRangeChange} />
+            {!loading && user && (
+              <UserMenu user={user} onLogout={handleLogout} />
+            )}
           </div>
         </header>
 
